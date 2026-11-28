@@ -1,0 +1,283 @@
+(function () {
+  'use strict';
+  var L = window.AkLogic, ICONS = window.AK_ICONS, KEY = 'akiletour.v1';
+  var THEMES = [
+    ['Avent', '#b71c1c', '#ffd54f', 'Calendrier'], ['Neige', '#42a5f5', '#e3f2fd', 'Étoile'],
+    ['Cuisine', '#fb8c00', '#fff3e0', 'Cuisine'], ['Maison propre', '#00acc1', '#e0f7fa', 'Balai'],
+    ['Jeux et écrans', '#7e57c2', '#ede7f6', 'Manette'], ['Jardin', '#43a047', '#e8f5e9', 'Plante'],
+    ['Fête', '#ec407a', '#fce4ec', 'Gâteau'], ['Océan', '#0277bd', '#e1f5fe', 'Piscine'],
+    ['Soirée et nuit', '#283593', '#c5cae9', 'Nuit'], ['Forain', '#f9a825', '#fff9c4', 'Roue']];
+  var PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60', '#6d4c41', '#00897b', '#7cb342', '#5c6bc0'];
+  var REST_COLOR = '#90a4ae';
+  var state, view = { name: 'home' }, $app = document.getElementById('app'), $dlg = document.getElementById('dlg');
+
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function ic(name, size, color) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || '#fff') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS['Roue']) + '</svg>';
+  }
+  function load() {
+    try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+    if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
+  function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
+  function theme(t) { return THEMES[t.theme] || THEMES[0]; }
+  function newTour() {
+    return {
+      id: uid(), name: 'Nouveau tour', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
+      people: [{ id: uid(), name: 'Alice' }, { id: uid(), name: 'Bruno' }, { id: uid(), name: 'Chloé' }],
+      tasks: [{ name: 'Vaisselle', icon: 'Vaisselle' }, { name: 'Poubelle', icon: 'Poubelle' }],
+      opened: {}, plan: null, owed: {}, history: []
+    };
+  }
+  function go(name, id) { view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
+  window.__back = function () {
+    if ($dlg.innerHTML) { closeDlg(); return true; }
+    if (view.name === 'home') return false;
+    if (view.name === 'wheel') go('cal', view.id); else go('home');
+    return true;
+  };
+
+  function closeDlg() { $dlg.innerHTML = ''; }
+  function dialog(title, body, buttons) {
+    $dlg.innerHTML = '<div class="dlg" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div><b>' + esc(title) + '</b><div>' + body + '</div><div class="btns">' +
+      buttons.map(function (b, i) { return '<button class="' + (b.cls || '') + '" data-dlg="' + i + '">' + esc(b.label) + '</button>'; }).join('') + '</div></div></div>';
+    $dlg.querySelectorAll('[data-dlg]').forEach(function (el) {
+      el.onclick = function () { var b = buttons[+el.getAttribute('data-dlg')]; if (!b.keep) closeDlg(); if (b.fn) b.fn(); };
+    });
+  }
+  function confirmBox(msg, label, fn) { dialog('Confirmer', '<p>' + esc(msg) + '</p>', [{ label: 'Annuler', cls: 'sec' }, { label: label, cls: 'warn', fn: fn }]); }
+
+  /* ---- Accueil ---- */
+  function renderHome() {
+    var h = '<div class="top"><h1>Akiletour?</h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
+    if (!state.tours.length) h += '<p class="note">Aucun tour pour le moment. Créez-en un : choisissez les personnes, les tâches, et ouvrez une case à chaque tour.</p>';
+    state.tours.forEach(function (t) {
+      var th = theme(t), done = Object.keys(t.opened).length;
+      h += '<button class="card" style="background:' + th[1] + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30) + '</span><span><b>' + esc(t.name) + '</b><small>' +
+        t.people.length + ' pers. · ' + t.tasks.length + ' tâche' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
+    });
+    h += '<button class="fab" data-act="new">+ Nouveau tour</button>';
+    $app.innerHTML = h;
+  }
+
+  /* ---- Réglages ---- */
+  function renderEdit() {
+    var t = tour(), th = theme(t);
+    var h = '<div class="top"><button data-act="back" aria-label="Retour">‹</button><h1>Réglages</h1></div>';
+    h += '<div class="sec-t">Nom du tour</div><div class="row"><input type="text" id="f-name" value="' + esc(t.name) + '" aria-label="Nom du tour"></div>';
+    h += '<div class="sec-t">Thème (10 au choix)</div><div class="sw">' + THEMES.map(function (x, i) {
+      return '<button style="background:' + x[1] + '" data-act="theme" data-i="' + i + '" aria-pressed="' + (t.theme === i) + '" aria-label="Thème ' + esc(x[0]) + '"></button>';
+    }).join('') + '</div>';
+    h += '<div class="sec-t">Icône de la carte</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
+      return '<button data-act="icon" data-n="' + esc(n) + '" aria-pressed="' + (t.icon === n) + '" aria-label="' + esc(n) + '">' + ic(n, 26, '#004d52') + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row"><input type="number" id="f-cases" min="1" max="100" value="' + t.cases + '" aria-label="Nombre de cases"></div>';
+    h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
+    h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
+      return '<div class="chip"><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
+    }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>';
+    h += '<div class="sec-t">Tâches (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
+      return '<div class="chip"><span class="dot" style="background:' + PAL[i % PAL.length] + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
+    }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une tâche</button>';
+    h += '<p class="note">' + planText(t) + '</p>';
+    h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer ce tour</button>';
+    $app.innerHTML = h;
+    var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
+    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 24)); save(); };
+    var md = document.getElementById('f-mode'); md.onchange = function () { t.mode = md.value; t.plan = null; save(); };
+    $app.querySelectorAll('[data-p]').forEach(function (el) { el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); }; });
+    $app.querySelectorAll('[data-k]').forEach(function (el) { el.oninput = function () { t.tasks[+el.getAttribute('data-k')].name = el.value; save(); }; });
+  }
+  function planText(t) {
+    var n = t.people.length, m = t.tasks.length;
+    if (!n || !m) return 'Ajoutez au moins une personne et une tâche.';
+    var slots = L.buildSlots(n, m), rests = slots.filter(function (s) { return s.type === 'rest'; }).length;
+    return 'La roue a ' + slots.length + ' parts égales' + (rests ? ' dont ' + rests + ' repos' : '') + '. Sur un cycle de ' + (n >= m ? n : n) + ' tours, chacun fait chaque tâche une fois' + (rests ? ' et les repos sont partagés' : '') + '.';
+  }
+
+  /* ---- Calendrier ---- */
+  function renderCal() {
+    var t = tour(), th = theme(t), next = Object.keys(t.opened).length, h;
+    h = '<div class="top" style="background:' + th[1] + '"><button data-act="back" aria-label="Retour">‹</button><h1>' + esc(t.name) + '</h1><button data-act="edit">Réglages</button></div>';
+    if (next >= t.cases) h += '<p class="note">Calendrier terminé. Vous pouvez le recommencer : l\'historique est gardé.</p><button class="fab" data-act="restart">Recommencer le calendrier</button>';
+    else h += '<p class="note">Case suivante : n°' + (next + 1) + '. Seule cette case peut s\'ouvrir.</p>';
+    h += '<div class="grid">';
+    for (var i = 0; i < t.cases; i++) {
+      var open = !!t.opened[i], isNext = i === next;
+      h += '<button class="case' + (open ? ' open' : '') + (isNext ? ' next' : '') + (!open && !isNext ? ' locked' : '') + '" style="background:' + th[1] + '" data-act="case" data-i="' + i + '" ' + (!open && !isNext ? 'aria-disabled="true"' : '') +
+        ' aria-label="Case ' + (i + 1) + (open ? ', ouverte' : isNext ? ', à ouvrir' : ', verrouillée') + '"><span class="in">' + (open ? 'n°' + (i + 1) : '') + '</span><span class="door">' + (i + 1) + '</span></button>';
+    }
+    h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
+    $app.innerHTML = h;
+  }
+
+  /* ---- Tirage ---- */
+  function drawNext(t) {
+    var n = Object.keys(t.opened).length;
+    if (t.opened[n]) return t.opened[n];
+    var ids = t.people.map(function (p) { return p.id; }), slots = L.buildSlots(ids.length, t.tasks.length);
+    var planBefore = JSON.parse(JSON.stringify(t.plan)), owedBefore = JSON.parse(JSON.stringify(t.owed || {}));
+    var valid = t.plan && t.plan.order.length === ids.length && t.plan.order.every(function (x) { return ids.indexOf(x) >= 0; });
+    if (!valid) { t.plan = L.newPlan(ids, t.mode, Math.random); planBefore = null; }
+    var base = L.assign(t.plan.order, slots, L.currentShift(t.plan)).byPerson;
+    var fin = L.applyOwed(base, t.owed || {}, slots).byPerson, slotPerson = [];
+    slots.forEach(function (s, i) { for (var pid in fin) if (fin[pid].indexOf(s) >= 0) slotPerson[i] = pid; });
+    var assign = {}; for (var pid in fin) assign[pid] = fin[pid].map(function (s) { return { type: s.type, task: s.task }; });
+    var res = {
+      n: n, slots: slots, slotPerson: slotPerson, assign: assign, absent: [], validated: false, ts: Date.now(),
+      names: t.people.reduce(function (o, p) { o[p.id] = p.name; return o; }, {}),
+      planBefore: planBefore, owedBefore: owedBefore
+    };
+    t.plan = L.advance(t.plan, ids, slots, t.mode, Math.random);
+    t.owed = {}; t.opened[n] = res; save();
+    return res;
+  }
+  function personColor(t, pid) { var i = t.people.map(function (p) { return p.id; }).indexOf(pid); return PAL[(i < 0 ? 0 : i + 3) % PAL.length]; }
+  function slotInfo(t, res, i) {
+    var s = res.slots[i];
+    if (s.type === 'rest') { var k = 0; for (var j = 0; j < i; j++) if (res.slots[j].type === 'rest') k++; return { name: 'Repos ' + (k + 1), icon: 'Lit', color: REST_COLOR }; }
+    var tk = t.tasks[s.task] || { name: '?', icon: 'Roue' };
+    return { name: tk.name, icon: tk.icon, color: PAL[s.task % PAL.length] };
+  }
+  function pt(r, a) { var x = a * Math.PI / 180; return [(r * Math.sin(x)).toFixed(2), (-r * Math.cos(x)).toFixed(2)]; }
+  function sector(r0, r1, a0, a1) {
+    var p0 = pt(r1, a0), p1 = pt(r1, a1), p2 = pt(r0, a1), p3 = pt(r0, a0), big = (a1 - a0) > 180 ? 1 : 0;
+    return 'M' + p0 + 'A' + r1 + ' ' + r1 + ' 0 ' + big + ' 1 ' + p1 + 'L' + p2 + (r0 ? 'A' + r0 + ' ' + r0 + ' 0 ' + big + ' 0 ' + p3 : '') + 'Z';
+  }
+  function wheelSvg(t, res, spinTo) {
+    var n = res.slots.length, step = 360 / n, inner = '', outer = '', defs = '', i;
+    for (i = 0; i < n; i++) {
+      var a0 = i * step, a1 = (i + 1) * step, mid = (a0 + a1) / 2, info = slotInfo(t, res, i), pid = res.slotPerson[i];
+      inner += '<path d="' + sector(24, 150, a0, a1) + '" fill="' + info.color + '" stroke="#fff" stroke-width="2"/>';
+      var c = pt(98, mid), lab = info.name.length > 11 ? info.name.slice(0, 10) + '…' : info.name;
+      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-10 -16) scale(.83)">' + ic(info.icon, 24, '#fff').replace(/^<svg[^>]*>/, '<g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g><text y="14" text-anchor="middle" font-size="' + (n > 9 ? 8 : 10) + '" font-weight="700" fill="#fff" stroke="#0006" stroke-width=".4">' + esc(lab) + '</text></g>';
+      var bottom = mid > 90 && mid < 270, r = bottom ? 174 : 164, s0, s1, name = res.names[pid] || '?';
+      var q0 = pt(r, a0 + 1.5), q1 = pt(r, a1 - 1.5);
+      var arc = bottom ? 'M' + q1 + 'A' + r + ' ' + r + ' 0 0 0 ' + q0 : 'M' + q0 + 'A' + r + ' ' + r + ' 0 0 1 ' + q1;
+      var arcLen = r * (step - 3) * Math.PI / 180, fs = Math.max(7, Math.min(15, arcLen / (name.length * 0.62)));
+      outer += '<path d="' + sector(150, 192, a0, a1) + '" fill="' + personColor(t, pid) + '" stroke="#fff" stroke-width="2"/>';
+      defs += '<path id="arc' + i + '" d="' + arc + '"/>';
+      outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="#fff" stroke="#0007" stroke-width=".5" text-anchor="middle"><textPath href="#arc' + i + '" startOffset="50%">' + esc(name) + '</textPath></text>';
+    }
+    return '<svg class="wheel" viewBox="-200 -204 400 404" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return (res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name; }).join(' ; ') + '"><defs>' + defs + '</defs>' +
+      '<g class="spin" id="spin" style="transform:rotate(' + (spinTo ? -spinTo : 0) + 'deg)">' + outer + '</g>' + inner +
+      '<circle r="24" fill="#004d52" stroke="#fff" stroke-width="3"/><path d="M-9 -26 L9 -26 L0 -14 Z" fill="#ffb300" stroke="#004d52" transform="translate(0 -170)"/></svg>';
+  }
+  function renderWheel() {
+    var t = tour(), res = t.opened[view.n], th = theme(t);
+    var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>Case ' + (res.n + 1) + '</h1></div>';
+    if (view.anim) h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + wheelSvg(t, res, 0) + '</div>';
+    else h += '<div id="wheelbox">' + wheelSvg(t, res, 0) + '</div>';
+    h += '<ul class="list" id="assign">' + t.people.map(function (p) {
+      if (!res.assign[p.id]) return '';
+      var items = res.assign[p.id].map(function (s) { var i = res.slots.findIndex(function (x, j) { return res.slotPerson[j] === p.id && x.type === s.type && x.task === s.task; }); return slotInfo(t, res, i < 0 ? 0 : i); });
+      var isAbs = res.absent.indexOf(p.id) >= 0;
+      return '<li><span class="dot" style="background:' + personColor(t, p.id) + '"></span><span class="who"><b>' + esc(p.name) + '</b><small>' + items.map(function (x) { return esc(x.name); }).join(', ') + (isAbs ? ' (absent)' : '') + '</small></span>' +
+        (res.validated ? '' : '<button class="abs" data-act="abs" data-p="' + p.id + '" aria-pressed="' + isAbs + '">Absent</button>') + '</li>';
+    }).join('') + '</ul>';
+    if (!res.validated) h += '<button class="fab" data-act="valid">Valider ce tour</button><button class="fab sec" data-act="cal">Fermer sans valider</button>';
+    else h += '<p class="note">Tour validé.</p>';
+    $app.innerHTML = h;
+    if (view.anim) {
+      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(function () {
+        var b = document.getElementById('bigcase'), w = document.getElementById('wheelbox'); if (!b || !w) return;
+        b.style.display = 'none'; w.style.display = 'block';
+        var sp = document.getElementById('spin'), final = 0, turns = 3 * 360 + Math.round(Math.random() * 40);
+        sp.style.transition = 'none'; sp.style.transform = 'rotate(' + (-turns) + 'deg)';
+        void sp.getBoundingClientRect();
+        sp.style.transition = reduce ? 'none' : 'transform 2.8s cubic-bezier(.15,.7,.2,1)'; sp.style.transform = 'rotate(' + final + 'deg)';
+      }, reduce ? 0 : 1300);
+      view.anim = false;
+    }
+  }
+
+  /* ---- Historique ---- */
+  function renderHist() {
+    var t = tour(), th = theme(t), st = L.stats(t.history, t.people, t.tasks);
+    var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour">‹</button><h1>Historique</h1></div>';
+    h += '<div class="sec-t">Compteurs</div><div style="overflow-x:auto"><table><tr><th>Personne</th>' + t.tasks.map(function (k) { return '<th>' + esc(k.name) + '</th>'; }).join('') + '<th>Repos</th><th>Absent</th></tr>' +
+      t.people.map(function (p) { var s = st[p.id]; return '<tr><td>' + esc(p.name) + '</td>' + s.tasks.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '<td>' + s.rests + '</td><td>' + s.absent + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="sec-t">Tours validés</div>';
+    if (!t.history.length) h += '<p class="note">Rien pour l\'instant.</p>';
+    h += '<ul class="list">' + t.history.slice().reverse().map(function (r) {
+      var parts = Object.keys(r.assign).map(function (pid) {
+        var nm = r.names[pid] || '?';
+        return esc(nm) + ' : ' + r.assign[pid].map(function (s) { return s.type === 'rest' ? 'repos' : esc((t.tasks[s.task] || { name: '?' }).name); }).join(', ') + (r.absent.indexOf(pid) >= 0 ? ' (absent)' : '');
+      });
+      return '<li><span class="who"><b>Case ' + (r.n + 1) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
+    }).join('') + '</ul>';
+    if (t.history.length && t.history[t.history.length - 1].n === Object.keys(t.opened).length - 1) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
+    $app.innerHTML = h;
+  }
+
+  /* ---- Export / import ---- */
+  function ioDialog() {
+    var json = JSON.stringify(state);
+    dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Copiez ce texte pour sauvegarder vos tours, ou collez une sauvegarde pour la restaurer.</p><textarea id="io" rows="7" aria-label="Sauvegarde">' + esc(json) + '</textarea>', [
+      { label: 'Fermer', cls: 'sec' },
+      { label: 'Copier', keep: true, fn: function () { var v = document.getElementById('io').value; if (window.Android && Android.copy) Android.copy(v); else if (navigator.clipboard) navigator.clipboard.writeText(v); toast('Copié'); } },
+      { label: 'Partager', keep: true, fn: function () { var v = document.getElementById('io').value; if (window.Android && Android.share) Android.share(v); else if (navigator.share) navigator.share({ text: v }); } },
+      { label: 'Importer', cls: 'warn', keep: true, fn: function () {
+        try {
+          var d = JSON.parse(document.getElementById('io').value);
+          if (!d || d.v !== 1 || !Array.isArray(d.tours)) throw 0;
+          confirmBox('Remplacer tous les tours actuels par cette sauvegarde ?', 'Remplacer', function () { state = d; save(); go('home'); });
+        } catch (e) { toast('Sauvegarde non reconnue'); }
+      } }]);
+  }
+  function toast(msg) { var d = document.createElement('div'); d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#004d52;color:#fff;padding:10px 16px;border-radius:20px;z-index:20'; d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 1800); }
+
+  function render() {
+    if (view.name === 'home') renderHome(); else if (!tour()) { view = { name: 'home' }; renderHome(); }
+    else if (view.name === 'edit') renderEdit(); else if (view.name === 'cal') renderCal();
+    else if (view.name === 'wheel') renderWheel(); else if (view.name === 'hist') renderHist();
+    var th = view.id && tour() ? theme(tour()) : null; document.title = 'Akiletour?';
+  }
+
+  /* ---- Actions ---- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var a = el.getAttribute('data-act'), t = view.id ? tour() : null, i = +el.getAttribute('data-i');
+    if (a === 'new') { var nt = newTour(); state.tours.push(nt); save(); go('edit', nt.id); }
+    else if (a === 'open') go('cal', el.getAttribute('data-id'));
+    else if (a === 'io') ioDialog();
+    else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
+    else if (a === 'edit') go('edit', view.id);
+    else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des tâches'); return; } go('cal', view.id); }
+    else if (a === 'theme') { t.theme = i; save(); renderEdit(); }
+    else if (a === 'icon') { t.icon = el.getAttribute('data-n'); save(); renderEdit(); }
+    else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); save(); renderEdit(); }
+    else if (a === 'delp') { if (t.people.length > 1) { t.people.splice(i, 1); t.plan = null; save(); renderEdit(); } else toast('Il faut au moins une personne'); }
+    else if (a === 'addk') { t.tasks.push({ name: 'Tâche ' + (t.tasks.length + 1), icon: 'Étoile' }); save(); renderEdit(); }
+    else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette tâche ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une tâche'); }
+    else if (a === 'ikon') {
+      dialog('Icône de la tâche', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
+      $dlg.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { t.tasks[i].icon = b.getAttribute('data-pick'); save(); closeDlg(); renderEdit(); }; });
+    }
+    else if (a === 'deltour') confirmBox('Supprimer ce tour et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
+    else if (a === 'case') {
+      var next = Object.keys(t.opened).length;
+      if (t.opened[i]) { view = { name: 'wheel', id: t.id, n: i }; render(); }
+      else if (i === next) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des tâches'); return; } drawNext(t); view = { name: 'wheel', id: t.id, n: i, anim: true }; render(); }
+      else toast('Ouvrez d\'abord la case ' + (next + 1));
+    }
+    else if (a === 'abs') { var r = t.opened[view.n], p = el.getAttribute('data-p'), k = r.absent.indexOf(p); if (k >= 0) r.absent.splice(k, 1); else r.absent.push(p); save(); renderWheel(); }
+    else if (a === 'valid') {
+      var rr = t.opened[view.n]; rr.validated = true; t.owed = {};
+      rr.absent.forEach(function (pid) { var s = (rr.assign[pid] || []).filter(function (x) { return x.type === 'task'; })[0]; if (s) t.owed[pid] = s.task; });
+      t.history.push(rr); save(); go('cal', t.id); toast('Tour validé');
+    }
+    else if (a === 'hist') go('hist', t.id);
+    else if (a === 'undo') confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
+      var n = Object.keys(t.opened).length - 1, r = t.opened[n];
+      t.plan = r.planBefore; t.owed = r.owedBefore || {}; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
+    });
+    else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });
+  });
+
+  load(); render();
+  window.__ak = { state: function () { return state; }, view: function () { return view; } };
+})();

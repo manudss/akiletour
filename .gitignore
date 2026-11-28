@@ -1,0 +1,5 @@
+keystore/
+build/
+node_modules/
+*.jks
+shots/

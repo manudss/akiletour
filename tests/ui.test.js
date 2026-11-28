@@ -1,0 +1,80 @@
+const puppeteer = require('puppeteer-core');
+const path = require('path');
+const assert = require('node:assert');
+const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.html');
+const SHOT = process.env.SHOTS || path.resolve(__dirname, '../shots');
+(async () => {
+  const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--allow-file-access-from-files'] });
+  const p = await b.newPage(); await p.setViewport({ width: 390, height: 800, deviceScaleFactor: 2 });
+  const errors = []; p.on('pageerror', e => errors.push(String(e))); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  const click = async sel => { await p.waitForSelector(sel); await p.click(sel); };
+  const shot = n => p.screenshot({ path: `${SHOT}/${n}.png` });
+  await p.goto(URL);
+  await shot('01-accueil-vide');
+  await click('[data-act=new]');
+  await p.waitForSelector('#f-name');
+  await p.$eval('#f-name', e => { e.value = 'Douche du soir'; e.dispatchEvent(new Event('input')); });
+  await click('[data-act=addp]'); await click('[data-act=addp]');
+  await click('[data-act=addk]');
+  await shot('02-reglages');
+  await p.$eval('#f-cases', e => { e.value = '12'; e.dispatchEvent(new Event('change')); });
+  await click('[data-act=theme][data-i="7"]');
+  await click('[data-act=cal]');
+  await p.waitForSelector('.grid');
+  assert.strictEqual((await p.$$('.case')).length, 12);
+  await shot('03-calendrier');
+  // seule la case suivante s'ouvre
+  await p.click('.case[data-i="3"]');
+  assert.ok(await p.$('.grid'), 'case verrouillée ne s\'ouvre pas');
+  await p.click('.case[data-i="0"]');
+  await p.waitForSelector('#bigcase'); await shot('04-ouverture-volet');
+  await new Promise(r => setTimeout(r, 1700)); await shot('05-roue-en-rotation');
+  await new Promise(r => setTimeout(r, 3200)); await shot('06-roue-posee');
+  const names = await p.$$eval('.wheel textPath', x => x.map(e => e.textContent));
+  assert.strictEqual(names.length, 5);
+  const first = await p.$$eval('#assign .who small', x => x.map(e => e.textContent));
+  await click('[data-act=abs]');
+  await shot('07-liste-absent');
+  await click('[data-act=valid]');
+  await p.waitForSelector('.grid');
+  assert.ok(await p.$('.case.open'));
+  await shot('08-calendrier-ouvert');
+  // persistance : rechargement
+  await p.reload(); await p.waitForSelector('.card'); await click('.card');
+  await p.waitForSelector('.case.open');
+  // rouvrir la même case : même résultat
+  await p.click('.case[data-i="0"]'); await p.waitForSelector('#assign');
+  const again = await p.$$eval('#assign .who small', x => x.map(e => e.textContent.replace(' (absent)', '')));
+  assert.deepStrictEqual(again, first.map(s => s));
+  await click('[data-act=cal]');
+  // tour suivant
+  await p.click('.case[data-i="1"]'); await p.waitForSelector('#assign');
+  await new Promise(r => setTimeout(r, 4500));
+  await click('[data-act=valid]');
+  await p.waitForSelector('.grid');
+  await click('[data-act=hist]'); await p.waitForSelector('table'); await shot('09-historique');
+  assert.strictEqual((await p.$$('table tr')).length, 6);
+  // annuler le dernier tour
+  await click('[data-act=undo]'); await click('[data-dlg="1"]');
+  await p.waitForSelector('table');
+  assert.strictEqual((await p.$$('.list li')).length, 1);
+  // export
+  await click('[data-act=cal]'); await p.waitForSelector('.grid');
+  await click('[data-act=back]'); await p.waitForSelector('[data-act=io]');
+  await click('[data-act=io]'); await p.waitForSelector('#io');
+  const dump = await p.$eval('#io', e => e.value); assert.ok(JSON.parse(dump).tours.length === 1);
+  await shot('10-export');
+  // import d'une sauvegarde invalide
+  await p.$eval('#io', e => e.value = 'nimporte quoi'); await click('[data-dlg="3"]');
+  // restaurer : vider puis importer
+  await p.$eval('#io', e => e.value = ''); 
+  await p.evaluate(d => { document.getElementById('io').value = d; }, dump);
+  await click('[data-dlg="3"]'); await click('[data-dlg="1"]');
+  await p.waitForSelector('.card');
+  // desktop
+  await p.setViewport({ width: 1100, height: 800 }); await shot('11-bureau');
+  assert.deepStrictEqual(errors, []);
+  await b.close();
+  console.log('UI OK');
+})().catch(e => { console.error(e); process.exit(1); });
