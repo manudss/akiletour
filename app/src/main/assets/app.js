@@ -8,6 +8,18 @@
     ['Fête', '#ec407a', '#fce4ec', 'Gâteau'], ['Océan', '#0277bd', '#e1f5fe', 'Piscine'],
     ['Soirée et nuit', '#283593', '#c5cae9', 'Nuit'], ['Forain', '#f9a825', '#fff9c4', 'Roue']];
   var PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60', '#6d4c41', '#00897b', '#7cb342', '#5c6bc0'];
+  /* Une palette de couleurs vives pour les tâches par thème (même ordre que THEMES). */
+  var TPAL = [
+    ['#b71c1c', '#1b5e20', '#f9a825', '#8d6e63', '#ad1457', '#00695c', '#e65100', '#4e342e', '#2e7d32', '#c62828', '#ff8f00', '#6a1b9a'],
+    ['#1565c0', '#0288d1', '#26a69a', '#5c6bc0', '#00838f', '#7e57c2', '#3949ab', '#4db6ac', '#039be5', '#455a64', '#2962ff', '#00acc1'],
+    ['#e64a19', '#f9a825', '#c62828', '#6d4c41', '#ef6c00', '#827717', '#bf360c', '#d84315', '#8d6e63', '#ff8f00', '#a1887f', '#558b2f'],
+    ['#00838f', '#26a69a', '#0277bd', '#43a047', '#5e35b1', '#00acc1', '#00897b', '#1e88e5', '#7cb342', '#006064', '#3949ab', '#8e24aa'],
+    ['#7e57c2', '#d81b60', '#00bcd4', '#ffb300', '#43a047', '#5c6bc0', '#ec407a', '#26c6da', '#ff7043', '#8e24aa', '#3949ab', '#9ccc65'],
+    ['#2e7d32', '#7cb342', '#f9a825', '#e53935', '#8e24aa', '#00897b', '#ef6c00', '#558b2f', '#d81b60', '#6d4c41', '#43a047', '#fbc02d'],
+    ['#d81b60', '#8e24aa', '#fb8c00', '#00acc1', '#fdd835', '#5c6bc0', '#e53935', '#43a047', '#ec407a', '#ab47bc', '#ffa000', '#1e88e5'],
+    ['#0277bd', '#00838f', '#26a69a', '#1565c0', '#ff7043', '#00acc1', '#0097a7', '#3949ab', '#4db6ac', '#ef6c00', '#039be5', '#5c6bc0'],
+    ['#3949ab', '#7e57c2', '#ffb300', '#ad1457', '#00838f', '#5c6bc0', '#6a1b9a', '#f9a825', '#1565c0', '#c2185b', '#4527a0', '#ff8f00'],
+    ['#f9a825', '#e53935', '#1e88e5', '#43a047', '#8e24aa', '#fb8c00', '#d81b60', '#00acc1', '#5d4037', '#fdd835', '#3949ab', '#7cb342']];
   var PASTEL = ['#ffcdd2', '#ffe0b2', '#fff59d', '#c8e6c9', '#b2ebf2', '#bbdefb', '#d1c4e9', '#f8bbd0', '#d7ccc8', '#b2dfdb', '#dcedc8', '#c5cae9'];
   var REST_COLOR = '#90a4ae';
   var state, view = { name: 'home' }, $app = document.getElementById('app'), $dlg = document.getElementById('dlg');
@@ -34,8 +46,11 @@
   }
   /* Chaque personne et chaque tâche garde sa couleur : pastel pour les personnes, vives pour les tâches. */
   function ensureColors(t) {
+    /* Anciennes roues : les couleurs de tâches venaient d'une palette commune, elles passent une fois à la palette du thème.
+       Les tours déjà ouverts gardent leurs couleurs (copie faite à l'ouverture). */
+    if (t.palV !== 2) { t.tasks.forEach(function (k) { delete k.color; }); t.palV = 2; }
     t.people.forEach(function (p) { if (!p.color) p.color = freeColor(PASTEL, t.people.map(function (x) { return x.color; }).filter(Boolean)); });
-    t.tasks.forEach(function (k) { if (!k.color) k.color = freeColor(PAL, t.tasks.map(function (x) { return x.color; }).filter(Boolean)); });
+    t.tasks.forEach(function (k) { if (!k.color) k.color = freeColor(TPAL[t.theme] || PAL, t.tasks.map(function (x) { return x.color; }).filter(Boolean)); });
   }
   /* Prénoms déjà saisis, gardés sur l'appareil pour les proposer aux prochains tours. */
   function mergeKnown(t) {
@@ -385,7 +400,7 @@
     else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
     else if (a === 'edit') go('edit', view.id);
     else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des tâches'); return; } go('cal', view.id); }
-    else if (a === 'theme') { t.theme = i; save(); renderEdit(); }
+    else if (a === 'theme') { t.theme = i; t.tasks.forEach(function (k) { delete k.color; }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'icon') { t.icon = el.getAttribute('data-n'); save(); renderEdit(); }
     else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'sugg') { t.people.push({ id: uid(), name: el.getAttribute('data-n') }); ensureColors(t); save(); renderEdit(); }
