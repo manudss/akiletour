@@ -1,4 +1,12 @@
 # Politique de confidentialité : Akiletour?
 
-Akiletour? ne collecte aucune donnée personnelle. Les tours, noms et historiques sont enregistrés uniquement sur votre appareil. Rien n'est envoyé à un serveur. L'appli n'utilise ni compte, ni publicité, ni outil de mesure. L'export est une copie de texte que vous partagez vous-même. Désinstaller l'appli supprime ses données.
+Akiletour? ne collecte aucune donnée personnelle.
+
+- Les roues, prénoms, options et historiques sont enregistrés uniquement sur l'appareil, dans l'appli.
+- L'appli n'a pas l'autorisation d'accéder à Internet : elle n'envoie rien à un serveur.
+- Pas de compte, pas de publicité, pas d'outil de mesure d'audience. L'appli ne demande aucune autorisation (contacts, photos, position...).
+- L'export est un texte que l'utilisateur copie ou partage lui-même. La version « modèle » remplace les prénoms mais pas les noms de roues, d'options ni les textes libres : à relire avant de partager.
+- L'appli garde sur l'appareil la liste des prénoms déjà saisis (suggestions) et une copie de sécurité avant import (la dernière). Rien de cela n'est exporté ni envoyé.
+- Les données de l'appli ne font pas partie de la sauvegarde automatique Android. Désinstaller l'appli ou vider son stockage les supprime.
+
 Contact : à renseigner par l'éditeur.

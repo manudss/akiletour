@@ -3,7 +3,7 @@
 Nom : Akiletour?
 Description courte (80 car. max) : Qui fait quoi à tour de rôle ? Un calendrier, une roue, un tour équitable.
 Description longue :
-Akiletour? répartit les tâches entre plusieurs personnes, tour après tour, de façon équitable. Créez un tour, ajoutez les personnes et les tâches, choisissez un thème. Chaque jour, ouvrez la case du calendrier : une roue désigne qui fait quoi. À la fin d'un cycle, chacun a fait chaque tâche une fois et les repos sont partagés. L'historique est gardé sur l'appareil. Sans compte, sans publicité, hors ligne.
+Akiletour? répartit des options (corvées, places, surprises) entre plusieurs personnes, tour après tour, de façon équitable. Créez une roue, ajoutez les personnes et les options, choisissez un thème parmi 14. Chaque jour, ouvrez la case du calendrier : la roue tourne et désigne qui fait quoi. À la fin d'un cycle, chacun a fait chaque option une fois et les repos sont partagés. L'historique est gardé sur l'appareil. Exportez et importez vos roues. Sans compte, sans publicité, hors ligne.
 
 Catégorie : Productivité (ou Style de vie). Classification : tout public (à confirmer dans le questionnaire).
 Données : aucune collecte, aucune donnée envoyée hors de l'appareil.

@@ -159,6 +159,16 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.evaluate(() => { const s = window.__ak.state(); s.tours = [s.tours[0]]; localStorage.setItem('akiletour.v1', JSON.stringify(s)); });
   await p.reload(); await p.waitForSelector('.card');
   assert.deepStrictEqual(await p.evaluate(() => window.__ak.state().known), ['Alice']);
+  // pages d'explications et de confidentialité : s'ouvrent, se ferment, ne modifient pas les données
+  { const before = await p.evaluate(() => localStorage.getItem('akiletour.v1'));
+    await click('[data-act=help]'); await p.waitForSelector('.dlg, dialog, .modal', { timeout: 2000 }).catch(() => {});
+    assert.ok(/Comment ça marche/.test(await p.evaluate(() => document.body.innerText)), 'page explications');
+    await shot('12-aide'); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Fermer'); b && b.click(); });
+    await click('[data-act=privacy]');
+    const tx = await p.evaluate(() => document.body.innerText);
+    assert.ok(/Confidentialité/.test(tx) && /Internet/.test(tx) && /Modèle/.test(tx), 'page confidentialité');
+    await shot('13-confidentialite'); await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Fermer'); b && b.click(); });
+    assert.strictEqual(await p.evaluate(() => localStorage.getItem('akiletour.v1')), before, 'les pages ne changent pas les données'); }
   // desktop
   await p.setViewport({ width: 1100, height: 800 }); await shot('11-bureau');
   assert.deepStrictEqual(errors, []);

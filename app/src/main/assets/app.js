@@ -105,6 +105,7 @@
         t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
     });
     h += '<button class="fab" data-act="new">+ Nouvelle roue</button>';
+    h += '<div class="row" style="margin-top:14px"><button class="sec" data-act="help">Comment ça marche</button><button class="sec" data-act="privacy">Confidentialité</button></div>';
     $app.innerHTML = h;
   }
 
@@ -331,6 +332,25 @@
   function copyText(v) { if (window.Android && Android.copy) Android.copy(v); else if (navigator.clipboard) navigator.clipboard.writeText(v); toast('Copié'); }
   function shareText(v) { if (window.Android && Android.share) Android.share(v); else if (navigator.share) navigator.share({ text: v }); }
   function getBackup() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch (e) { return null; } }
+  /* ---- Pages d'explications et de confidentialité (le texte décrit le comportement réel de l'appli) ---- */
+  function helpDialog() {
+    dialog('Comment ça marche', '<div class="note" style="margin:0;line-height:1.45">' +
+      '<p style="margin:0 0 8px"><b>Une roue</b> répartit des options entre des personnes, tour après tour : corvées, places dans un ordre (douches), surprises de l\'Avent, etc. Créez une roue, ajoutez les personnes et les options, choisissez le nombre de cases (30 par défaut).</p>' +
+      '<p style="margin:0 0 8px"><b>Un tour</b> : ouvrez la prochaine case. La roue tourne, chaque option est attribuée à une personne. Les parts de la roue sont égales pour chaque option. Validez le tour pour l\'ajouter à l\'historique, ou fermez sans valider pour le refaire.</p>' +
+      '<p style="margin:0 0 8px"><b>Absent</b> : touchez « Absent » à côté d\'un nom, la roue est relancée sans cette personne.</p>' +
+      '<p style="margin:0 0 8px"><b>Deux modes</b> : « Ordre précis » garde un ordre fixe qui tourne (le départ est tiré au hasard). « Hasard équitable » change l\'ordre à chaque cycle, de façon que chacun fasse chaque option aussi souvent que les autres.</p>' +
+      '<p style="margin:0 0 8px"><b>Équité avec les absences</b> : l\'appli compte, pour chaque personne et chaque option, ce qui a été fait par rapport aux occasions réelles (les tours où la personne était présente). Elle n\'ajoute pas de rattrapage punitif et ne change pas un ordre précis. Limite : sur peu de tours, un écart reste possible, et avec plus de personnes que d\'options ou l\'inverse, les parts de la roue restent égales par option mais pas forcément par personne.</p>' +
+      '<p style="margin:0"><b>Exporter / importer</b> : en haut de l\'accueil. Vous choisissez les roues à exporter. « Complet » contient tout (noms, historique). « Modèle » n\'a pas d\'historique et remplace les prénoms par « Personne 1 », « Personne 2 »… L\'import ajoute des roues sans effacer les vôtres, après une copie de sécurité que vous pouvez restaurer.</p></div>', [{ label: 'Fermer', cls: 'sec' }]);
+  }
+  function privacyDialog() {
+    dialog('Confidentialité', '<div class="note" style="margin:0;line-height:1.45">' +
+      '<p style="margin:0 0 8px"><b>Tout reste sur votre appareil.</b> Vos roues, prénoms, options et historiques sont enregistrés uniquement dans l\'appli, sur votre téléphone. L\'appli n\'a pas l\'autorisation d\'accéder à Internet : elle ne peut rien envoyer à un serveur.</p>' +
+      '<p style="margin:0 0 8px"><b>Pas de compte, pas de publicité, pas de mesure d\'audience.</b> L\'appli ne demande aucune autorisation (ni contacts, ni photos, ni position).</p>' +
+      '<p style="margin:0 0 8px"><b>Export</b> : c\'est du texte que vous copiez ou partagez vous-même, avec l\'appli de votre choix. Ce que vous envoyez est alors lisible par son destinataire. L\'option « Modèle » remplace les prénoms des personnes, mais pas les noms des roues ni des options, ni les textes que vous avez écrits : relisez avant de partager. Le texte copié passe par le presse-papiers du téléphone.</p>' +
+      '<p style="margin:0 0 8px"><b>Prénoms suggérés</b> : l\'appli garde sur l\'appareil la liste des prénoms déjà saisis, pour les proposer la fois suivante. Elle n\'est jamais exportée.</p>' +
+      '<p style="margin:0 0 8px"><b>Copie de sécurité d\'import</b> : avant un import, l\'appli garde sur l\'appareil une copie de vos roues (la dernière seulement).</p>' +
+      '<p style="margin:0"><b>Effacer vos données</b> : supprimez une roue dans ses réglages, ou désinstallez l\'appli, ou videz son stockage dans les réglages Android. Les données de l\'appli ne sont pas incluses dans la sauvegarde automatique Android : si vous changez de téléphone, utilisez l\'export.</p></div>', [{ label: 'Fermer', cls: 'sec' }]);
+  }
   function ioDialog() {
     var bk = getBackup(), has = bk && bk.state && Array.isArray(bk.state.tours);
     dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Exportez vos roues pour les garder ou les partager, ou ajoutez des roues reçues. Importer n\'efface jamais vos roues actuelles.</p>' +
@@ -403,6 +423,8 @@
     if (a === 'new') { var nt = newTour(); ensureColors(nt); state.tours.push(nt); save(); go('edit', nt.id); }
     else if (a === 'open') go('cal', el.getAttribute('data-id'));
     else if (a === 'io') ioDialog();
+    else if (a === 'help') helpDialog();
+    else if (a === 'privacy') privacyDialog();
     else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
     else if (a === 'edit') go('edit', view.id);
     else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des options'); return; } go('cal', view.id); }
