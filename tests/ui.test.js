@@ -41,9 +41,28 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await new Promise(r => setTimeout(r, 3200)); await shot('06-roue-posee');
   const names = await p.$$eval('.wheel textPath', x => x.map(e => e.textContent));
   assert.strictEqual(names.length, 5);
-  const first = await p.$$eval('#assign .who small', x => x.map(e => e.textContent));
-  await click('[data-act=abs]');
+  // couleurs : personnes (pastel) et tâches (vives) toutes distinctes, personnes et tâches jamais confondues
+  const cols = await p.evaluate(() => { const st = window.__ak.state().tours[0]; return { p: st.people.map(x => x.color), k: st.tasks.map(x => x.color) }; });
+  assert.strictEqual(new Set(cols.p).size, cols.p.length); assert.strictEqual(new Set(cols.k).size, cols.k.length);
+  assert.ok(!cols.p.some(c => cols.k.includes(c)), 'palettes distinctes');
+  await click('[data-act=abs]');  // la première personne est absente : la roue est recalculée sans elle
+  await new Promise(r => setTimeout(r, 3200));
+  assert.strictEqual((await p.$$eval('.wheel textPath', x => x.length)), 4, 'roue recalculée à 4 présents');
+  const small = await p.$$eval('#assign .who small', x => x.map(e => e.textContent));
+  assert.ok(small[0].startsWith('Absent'), 'le premier est absent');
+  const dup = await p.$$eval('.wheel textPath', x => x.map(e => e.textContent));
+  assert.strictEqual(new Set(dup).size, dup.length, 'pas de nom en double sur l\'anneau (3 tâches, 4 présents)');
   await shot('07-liste-absent');
+  // tout le monde absent, puis retour
+  const nb = (await p.$$('[data-act=abs]')).length;
+  for (let i = 1; i < nb; i++) { await p.evaluate(i => document.querySelectorAll('[data-act=abs]')[i].click(), i); await new Promise(r => setTimeout(r, 100)); }
+  assert.ok((await p.$eval('#wheelbox', e => e.textContent)).includes('Tout le monde est absent'));
+  await shot('07b-tous-absents');
+  await p.evaluate(() => document.querySelectorAll('[data-act=abs]')[1].click());
+  await new Promise(r => setTimeout(r, 200));
+  await p.evaluate(() => document.querySelectorAll('[data-act=abs]')[2].click());
+  await new Promise(r => setTimeout(r, 3200));
+  const first = await p.$$eval('#assign .who small', x => x.map(e => e.textContent));
   await click('[data-act=valid]');
   await p.waitForSelector('.grid');
   assert.ok(await p.$('.case.open'));
@@ -53,7 +72,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.waitForSelector('.case.open');
   // rouvrir la même case : même résultat
   await p.click('.case[data-i="0"]'); await p.waitForSelector('#assign');
-  const again = await p.$$eval('#assign .who small', x => x.map(e => e.textContent.replace(' (absent)', '')));
+  const again = await p.$$eval('#assign .who small', x => x.map(e => e.textContent));
   assert.deepStrictEqual(again, first.map(s => s));
   await click('[data-act=cal]');
   // tour suivant
@@ -63,6 +82,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.waitForSelector('.grid');
   await click('[data-act=hist]'); await p.waitForSelector('table'); await shot('09-historique');
   assert.strictEqual((await p.$$('table tr')).length, 6);
+  const absentCol = await p.$$eval('table tr:nth-child(2) td:last-child', x => x[0].textContent); assert.strictEqual(absentCol, '1', 'absence comptée une fois');
   // annuler le dernier tour
   await click('[data-act=undo]'); await click('[data-dlg="1"]');
   await p.waitForSelector('table');

@@ -119,21 +119,31 @@ test('le départ est tiré au hasard : plusieurs points de départ possibles', (
   assert.ok(starts.size > 1);
 });
 
-test('absence : la personne reprend sa tâche manquée en priorité, une part par personne', () => {
-  const people = ids(5), slots = L.buildSlots(5, 3);
-  const rng = L.rngFrom(2);
-  let plan = L.newPlan(people, 'ordre', rng);
-  const t1 = L.assign(plan.order, slots, L.currentShift(plan)).byPerson;
-  const absentId = people.find(p => t1[p][0].type === 'task');
-  const missed = t1[absentId][0].task;
-  plan = L.advance(plan, people, slots, 'ordre', rng);
-  const t2 = L.assign(plan.order, slots, L.currentShift(plan)).byPerson;
-  const r = L.applyOwed(t2, { [absentId]: missed }, slots);
-  assert.strictEqual(r.byPerson[absentId][0].task, missed);
-  const all = Object.values(r.byPerson).flat().map(key);
-  for (let k = 0; k < 3; k++) assert.strictEqual(all.filter(x => x === 'T' + k).length, 1);
-  assert.strictEqual(all.length, 5);
-  Object.values(r.byPerson).forEach(a => assert.strictEqual(a.length, 1));
+test('absence : sans la personne absente, tout le monde présent a une part et chaque tâche une personne', () => {
+  const people = ids(5), tasks = 3;
+  for (let seed = 1; seed <= 20; seed++) {
+    const rng = L.rngFrom(seed), plan = L.newPlan(people, 'ordre', rng);
+    for (let mask = 1; mask < 31; mask++) {
+      const present = people.filter((_, i) => !(mask & (1 << i)));
+      const order = plan.order.filter(x => present.includes(x));
+      if (!order.length) continue;
+      const slots = L.buildSlots(order.length, tasks);
+      const by = L.assign(order, slots, L.currentShift(plan)).byPerson;
+      assert.deepStrictEqual(Object.keys(by).sort(), order.slice().sort());
+      const all = Object.values(by).flat().map(key);
+      assert.strictEqual(all.length, slots.length);
+      for (let k = 0; k < tasks; k++) assert.strictEqual(all.filter(x => x === 'T' + k).length, 1);
+    }
+  }
+});
+
+test('moins de personnes que de tâches : les tâches d\'une même personne se suivent sur la roue', () => {
+  const slots = L.buildSlots(3, 5), order = ids(3);
+  for (let shift = 0; shift < 3; shift++) {
+    const sp = L.assign(order, slots, shift).slotPerson;
+    let changes = 0; for (let i = 1; i < sp.length; i++) if (sp[i] !== sp[i - 1]) changes++;
+    assert.strictEqual(changes, 2);
+  }
 });
 
 test('statistiques : comptage des tâches, repos et absences', () => {
@@ -141,7 +151,7 @@ test('statistiques : comptage des tâches, repos et absences', () => {
   const slots = L.buildSlots(3, 2);
   const h = [
     { assign: { p0: [slots[0]], p1: [slots[1]], p2: [slots[2]] }, absent: [] },
-    { assign: { p0: [slots[2]], p1: [slots[0]], p2: [slots[1]] }, absent: ['p1'] }
+    { assign: { p0: [slots[2]], p1: [], p2: [slots[1]] }, absent: ['p1'] }
   ];
   const s = L.stats(h, people, tasks);
   assert.deepStrictEqual(s.p0.tasks, [1, 0]); assert.strictEqual(s.p0.rests, 1);

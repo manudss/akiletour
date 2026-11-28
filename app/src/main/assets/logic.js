@@ -54,7 +54,8 @@
       }
     } else {
       for (i = 0; i < slots.length; i++) {
-        var p = order[((i + shift) % n + n) % n];
+        // blocs contigus : les tâches d'une même personne se suivent sur la roue (un seul nom sur l'anneau)
+        var p = order[((Math.floor(i * n / slots.length) + shift) % n + n) % n];
         byPerson[p].push(slots[i]);
         slotPerson[i] = p;
       }
@@ -106,29 +107,6 @@
     return true;
   }
 
-  /* Absence : la tâche manquée devient une dette. Au tour suivant la personne la reprend en priorité
-     en échangeant avec celui qui l'aurait eue. Retourne les attributions finales (byPerson) et les dettes restantes. */
-  function applyOwed(byPerson, owed, slots) {
-    var out = {}, debts = {}, id;
-    for (id in byPerson) out[id] = byPerson[id].slice();
-    for (id in owed) {
-      if (!out[id]) { debts[id] = owed[id]; continue; }   // la personne a quitté la roue
-      var t = owed[id];
-      var holder = null;
-      for (var other in out) {
-        if (other !== id && out[other].some(function (s) { return s.type === 'task' && s.task === t; })) { holder = other; break; }
-      }
-      if (holder === null) continue;                        // elle a déjà cette tâche
-      var mine = out[id], theirs = out[holder];
-      var ti = theirs.findIndex(function (s) { return s.type === 'task' && s.task === t; });
-      var taken = theirs.splice(ti, 1)[0];
-      // la personne donne en échange une de ses parts (si elle n'en a qu'une, c'est son repos ou sa tâche)
-      var given = mine.splice(0, 1)[0];
-      mine.push(taken); theirs.push(given);
-    }
-    return { byPerson: out, debts: debts };
-  }
-
   /* Résumé de ce qui a été fait : par personne, nombre de fois par tâche et de repos. */
   function stats(history, people, tasks) {
     var res = {};
@@ -136,13 +114,12 @@
       res[p.id] = { rests: 0, absent: 0, tasks: tasks.map(function () { return 0; }) };
     });
     history.forEach(function (h) {
+      (h.absent || []).forEach(function (pid) { if (res[pid]) res[pid].absent++; });
       Object.keys(h.assign).forEach(function (pid) {
-        if (!res[pid]) return;
-        var absent = h.absent && h.absent.indexOf(pid) >= 0;
+        if (!res[pid] || (h.absent && h.absent.indexOf(pid) >= 0)) return;
         h.assign[pid].forEach(function (s) {
-          if (absent) { res[pid].absent++; return; }
           if (s.type === 'rest') res[pid].rests++;
-          else res[pid].tasks[s.task]++;
+          else if (res[pid].tasks[s.task] !== undefined) res[pid].tasks[s.task]++;
         });
       });
     });
@@ -151,7 +128,7 @@
 
   var api = {
     rngFrom: rngFrom, shuffle: shuffle, randInt: randInt, buildSlots: buildSlots, assign: assign,
-    newPlan: newPlan, advance: advance, currentShift: currentShift, applyOwed: applyOwed, stats: stats
+    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AkLogic = api;
 })(typeof window !== 'undefined' ? window : this);

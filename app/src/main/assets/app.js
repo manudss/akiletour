@@ -8,6 +8,7 @@
     ['Fête', '#ec407a', '#fce4ec', 'Gâteau'], ['Océan', '#0277bd', '#e1f5fe', 'Piscine'],
     ['Soirée et nuit', '#283593', '#c5cae9', 'Nuit'], ['Forain', '#f9a825', '#fff9c4', 'Roue']];
   var PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60', '#6d4c41', '#00897b', '#7cb342', '#5c6bc0'];
+  var PASTEL = ['#ffcdd2', '#ffe0b2', '#fff59d', '#c8e6c9', '#b2ebf2', '#bbdefb', '#d1c4e9', '#f8bbd0', '#d7ccc8', '#b2dfdb', '#dcedc8', '#c5cae9'];
   var REST_COLOR = '#90a4ae';
   var state, view = { name: 'home' }, $app = document.getElementById('app'), $dlg = document.getElementById('dlg');
 
@@ -19,6 +20,16 @@
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
     if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
+    state.tours.forEach(ensureColors);
+  }
+  function freeColor(list, used) {
+    for (var i = 0; i < list.length; i++) if (used.indexOf(list[i]) < 0) return list[i];
+    return list[used.length % list.length];
+  }
+  /* Chaque personne et chaque tâche garde sa couleur : pastel pour les personnes, vives pour les tâches. */
+  function ensureColors(t) {
+    t.people.forEach(function (p) { if (!p.color) p.color = freeColor(PASTEL, t.people.map(function (x) { return x.color; }).filter(Boolean)); });
+    t.tasks.forEach(function (k) { if (!k.color) k.color = freeColor(PAL, t.tasks.map(function (x) { return x.color; }).filter(Boolean)); });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
   function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
@@ -28,7 +39,7 @@
       id: uid(), name: 'Nouveau tour', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
       people: [{ id: uid(), name: 'Alice' }, { id: uid(), name: 'Bruno' }, { id: uid(), name: 'Chloé' }],
       tasks: [{ name: 'Vaisselle', icon: 'Vaisselle' }, { name: 'Poubelle', icon: 'Poubelle' }],
-      opened: {}, plan: null, owed: {}, history: []
+      opened: {}, plan: null, history: []
     };
   }
   function go(name, id) { view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
@@ -76,10 +87,10 @@
     h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row"><input type="number" id="f-cases" min="1" max="100" value="' + t.cases + '" aria-label="Nombre de cases"></div>';
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
     h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
-      return '<div class="chip"><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
+      return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>';
     h += '<div class="sec-t">Tâches (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
-      return '<div class="chip"><span class="dot" style="background:' + PAL[i % PAL.length] + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
+      return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une tâche</button>';
     h += '<p class="note">' + planText(t) + '</p>';
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer ce tour</button>';
@@ -114,32 +125,41 @@
   }
 
   /* ---- Tirage ---- */
+  /* Calcule qui fait quoi avec les seules personnes présentes. Les absents sortent de la roue pour ce tour. */
+  function redraw(t, res) {
+    var present = res.order.filter(function (id) { return res.absent.indexOf(id) < 0; });
+    res.assign = {}; res.order.forEach(function (id) { res.assign[id] = []; });
+    res.slots = []; res.slotPerson = [];
+    if (!present.length || !t.tasks.length) return;
+    var slots = L.buildSlots(present.length, t.tasks.length), by = L.assign(present, slots, res.shift).byPerson;
+    res.slots = slots.map(function (s) { return { type: s.type, task: s.task }; });
+    slots.forEach(function (s, i) { for (var pid in by) if (by[pid].indexOf(s) >= 0) res.slotPerson[i] = pid; });
+    for (var pid in by) res.assign[pid] = by[pid].map(function (s) { return { type: s.type, task: s.task }; });
+  }
   function drawNext(t) {
     var n = Object.keys(t.opened).length;
     if (t.opened[n]) return t.opened[n];
     var ids = t.people.map(function (p) { return p.id; }), slots = L.buildSlots(ids.length, t.tasks.length);
-    var planBefore = JSON.parse(JSON.stringify(t.plan)), owedBefore = JSON.parse(JSON.stringify(t.owed || {}));
+    var planBefore = t.plan ? JSON.parse(JSON.stringify(t.plan)) : null;
     var valid = t.plan && t.plan.order.length === ids.length && t.plan.order.every(function (x) { return ids.indexOf(x) >= 0; });
     if (!valid) { t.plan = L.newPlan(ids, t.mode, Math.random); planBefore = null; }
-    var base = L.assign(t.plan.order, slots, L.currentShift(t.plan)).byPerson;
-    var fin = L.applyOwed(base, t.owed || {}, slots).byPerson, slotPerson = [];
-    slots.forEach(function (s, i) { for (var pid in fin) if (fin[pid].indexOf(s) >= 0) slotPerson[i] = pid; });
-    var assign = {}; for (var pid in fin) assign[pid] = fin[pid].map(function (s) { return { type: s.type, task: s.task }; });
     var res = {
-      n: n, slots: slots, slotPerson: slotPerson, assign: assign, absent: [], validated: false, ts: Date.now(),
+      n: n, absent: [], validated: false, ts: Date.now(), order: t.plan.order.slice(), shift: L.currentShift(t.plan),
       names: t.people.reduce(function (o, p) { o[p.id] = p.name; return o; }, {}),
-      planBefore: planBefore, owedBefore: owedBefore
+      pcolors: t.people.reduce(function (o, p) { o[p.id] = p.color; return o; }, {}),
+      tcolors: t.tasks.map(function (k) { return k.color; }), planBefore: planBefore
     };
+    redraw(t, res);
     t.plan = L.advance(t.plan, ids, slots, t.mode, Math.random);
-    t.owed = {}; t.opened[n] = res; save();
+    t.opened[n] = res; save();
     return res;
   }
-  function personColor(t, pid) { var i = t.people.map(function (p) { return p.id; }).indexOf(pid); return PAL[(i < 0 ? 0 : i + 3) % PAL.length]; }
+  function personColor(res, pid) { return (res.pcolors && res.pcolors[pid]) || PASTEL[0]; }
   function slotInfo(t, res, i) {
     var s = res.slots[i];
     if (s.type === 'rest') { var k = 0; for (var j = 0; j < i; j++) if (res.slots[j].type === 'rest') k++; return { name: 'Repos ' + (k + 1), icon: 'Lit', color: REST_COLOR }; }
     var tk = t.tasks[s.task] || { name: '?', icon: 'Roue' };
-    return { name: tk.name, icon: tk.icon, color: PAL[s.task % PAL.length] };
+    return { name: tk.name, icon: tk.icon, color: (res.tcolors && res.tcolors[s.task]) || PAL[s.task % PAL.length] };
   }
   function ink(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1b1b1b' : '#fff'; }
   function pt(r, a) { var x = a * Math.PI / 180; return [(r * Math.sin(x)).toFixed(2), (-r * Math.cos(x)).toFixed(2)]; }
@@ -147,54 +167,83 @@
     var p0 = pt(r1, a0), p1 = pt(r1, a1), p2 = pt(r0, a1), p3 = pt(r0, a0), big = (a1 - a0) > 180 ? 1 : 0;
     return 'M' + p0 + 'A' + r1 + ' ' + r1 + ' 0 ' + big + ' 1 ' + p1 + 'L' + p2 + (r0 ? 'A' + r0 + ' ' + r0 + ' 0 ' + big + ' 0 ' + p3 : '') + 'Z';
   }
-  function wheelSvg(t, res, spinTo) {
+  function wrapLabel(name, maxChars) {
+    var words = String(name).split(/\s+/), lines = [''], i;
+    for (i = 0; i < words.length; i++) {
+      var cur = lines[lines.length - 1];
+      if (cur && (cur + ' ' + words[i]).length > maxChars && lines.length < 3) lines.push(words[i]);
+      else lines[lines.length - 1] = cur ? cur + ' ' + words[i] : words[i];
+    }
+    return lines;
+  }
+  function wheelSvg(t, res) {
     var n = res.slots.length, step = 360 / n, inner = '', outer = '', defs = '', i;
     for (i = 0; i < n; i++) {
-      var a0 = i * step, a1 = (i + 1) * step, mid = (a0 + a1) / 2, info = slotInfo(t, res, i), pid = res.slotPerson[i];
+      var a0 = i * step, a1 = (i + 1) * step, mid = (a0 + a1) / 2, info = slotInfo(t, res, i), ik = ink(info.color);
       inner += '<path d="' + sector(24, 150, a0, a1) + '" fill="' + info.color + '" stroke="#fff" stroke-width="2"/>';
-      var c = pt(98, mid), lab = info.name.length > 11 ? info.name.slice(0, 10) + '…' : info.name;
-      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-10 -16) scale(.83)">' + ic(info.icon, 24, ink(info.color)).replace(/^<svg[^>]*>/, '<g fill="none" stroke="' + ink(info.color) + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g><text y="14" text-anchor="middle" font-size="' + (n > 9 ? 8 : 10) + '" font-weight="700" fill="' + ink(info.color) + '">' + esc(lab) + '</text></g>';
-      var bottom = mid > 90 && mid < 270, r = bottom ? 174 : 164, s0, s1, name = res.names[pid] || '?';
-      var q0 = pt(r, a0 + 1.5), q1 = pt(r, a1 - 1.5);
-      var arc = bottom ? 'M' + q1 + 'A' + r + ' ' + r + ' 0 0 0 ' + q0 : 'M' + q0 + 'A' + r + ' ' + r + ' 0 0 1 ' + q1;
-      var arcLen = r * (step - 3) * Math.PI / 180, fs = Math.max(7, Math.min(15, arcLen / (name.length * 0.62)));
-      outer += '<path d="' + sector(150, 192, a0, a1) + '" fill="' + personColor(t, pid) + '" stroke="#fff" stroke-width="2"/>';
-      defs += '<path id="arc' + i + '" d="' + arc + '"/>';
-      outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ink(personColor(t, pid)) + '" text-anchor="middle"><textPath href="#arc' + i + '" startOffset="50%">' + esc(name) + '</textPath></text>';
+      /* Libellé entier, sur une à trois lignes, taille adaptée à la largeur de la part. */
+      var rr = n > 8 ? 108 : 96, c = pt(rr, mid), chord = 2 * rr * Math.sin(step * Math.PI / 360) * 0.86;
+      var base = n > 9 ? 8.5 : 11, lines = wrapLabel(info.name, Math.max(6, Math.floor(chord / (base * 0.58)))), longest = 0;
+      lines.forEach(function (l) { longest = Math.max(longest, l.length); });
+      var fs = Math.max(6, Math.min(base, chord / (longest * 0.6)));
+      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-9 ' + (-12 - (lines.length - 1) * fs * 0.6 - 4) + ') scale(.75)">' + ic(info.icon, 24, ik).replace(/^<svg[^>]*>/, '<g fill="none" stroke="' + ik + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g>' +
+        lines.map(function (l, li) { return '<text y="' + (6 + li * fs * 1.15 - (lines.length - 1) * fs * 0.55).toFixed(1) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ik + '">' + esc(l) + '</text>'; }).join('') + '</g>';
     }
-    return '<svg class="wheel" viewBox="-200 -204 400 404" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return (res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name; }).join(' ; ') + '"><defs>' + defs + '</defs>' +
-      '<g class="spin" id="spin" style="transform:rotate(' + (spinTo ? -spinTo : 0) + 'deg)">' + outer + '</g>' + inner +
+    /* Anneau extérieur : une seule plage par personne quand ses parts se suivent. */
+    var groups = [];
+    for (i = 0; i < n; i++) {
+      var g = groups[groups.length - 1];
+      if (g && g.pid === res.slotPerson[i] && !(groups.length === 1 && false)) g.to = i + 1; else groups.push({ pid: res.slotPerson[i], from: i, to: i + 1 });
+    }
+    if (groups.length === 1 && n > 1) { groups = []; for (i = 0; i < n; i++) groups.push({ pid: res.slotPerson[i], from: i, to: i + 1 }); }
+    groups.forEach(function (g, gi) {
+      var a0 = g.from * step, a1 = g.to * step, mid = (a0 + a1) / 2, name = res.names[g.pid] || '?', col = personColor(res, g.pid);
+      var bottom = mid > 90 && mid < 270, r = bottom ? 175 : 163;
+      var q0 = pt(r, a0 + 1.5), q1 = pt(r, a1 - 1.5), big = (a1 - a0 - 3) > 180 ? 1 : 0;
+      var arc = bottom ? 'M' + q1 + 'A' + r + ' ' + r + ' 0 ' + big + ' 0 ' + q0 : 'M' + q0 + 'A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + q1;
+      var arcLen = r * (a1 - a0 - 3) * Math.PI / 180, fs = Math.max(7, Math.min(15, arcLen / (name.length * 0.62)));
+      outer += '<path d="' + sector(150, 192, a0, a1) + '" fill="' + col + '" stroke="#fff" stroke-width="2"/>';
+      defs += '<path id="arc' + gi + '" d="' + arc + '"/>';
+      outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ink(col) + '" text-anchor="middle"><textPath href="#arc' + gi + '" startOffset="50%">' + esc(name) + '</textPath></text>';
+    });
+    return '<svg class="wheel" viewBox="-200 -204 400 404" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return esc((res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name); }).join(' ; ') + '"><defs>' + defs + '</defs>' +
+      '<g class="spin" id="spin">' + outer + '</g>' + inner +
       '<circle r="24" fill="#004d52" stroke="#fff" stroke-width="3"/><path d="M-9 -26 L9 -26 L0 -14 Z" fill="#ffb300" stroke="#004d52" transform="translate(0 -170)"/></svg>';
   }
+  function spinWheel(done) {
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var sp = document.getElementById('spin'); if (!sp) return;
+    var turns = 3 * 360 + Math.round(Math.random() * 40);
+    sp.style.transition = 'none'; sp.style.transform = 'rotate(' + (-turns) + 'deg)';
+    void sp.getBoundingClientRect();
+    sp.style.transition = reduce ? 'none' : 'transform 2.8s cubic-bezier(.15,.7,.2,1)'; sp.style.transform = 'rotate(0deg)';
+    setTimeout(function () { if (done) done(); }, reduce ? 0 : 2900);
+  }
   function renderWheel() {
-    var t = tour(), res = t.opened[view.n], th = theme(t);
+    var t = tour(), res = t.opened[view.n], th = theme(t), mode = view.anim; view.anim = false;
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>Case ' + (res.n + 1) + '</h1></div>';
-    if (view.anim) h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + wheelSvg(t, res, 0) + '</div>';
-    else h += '<div id="wheelbox">' + wheelSvg(t, res, 0) + '</div>';
-    h += '<div id="after"' + (view.anim ? ' style="visibility:hidden"' : '') + '><ul class="list" id="assign">' + t.people.map(function (p) {
+    var empty = !res.slots.length;
+    if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
+    else h += '<div id="wheelbox">' + (empty ? '<p class="note">Tout le monde est absent : pas de roue pour ce tour.</p>' : wheelSvg(t, res)) + '</div>';
+    h += '<div id="after"' + (mode === 'open' ? ' style="visibility:hidden"' : '') + '><ul class="list" id="assign">' + t.people.map(function (p) {
       if (!res.assign[p.id]) return '';
-      var items = res.assign[p.id].map(function (s) { var i = res.slots.findIndex(function (x, j) { return res.slotPerson[j] === p.id && x.type === s.type && x.task === s.task; }); return slotInfo(t, res, i < 0 ? 0 : i); });
       var isAbs = res.absent.indexOf(p.id) >= 0;
-      return '<li><span class="dot" style="background:' + personColor(t, p.id) + '"></span><span class="who"><b>' + esc(p.name) + '</b><small>' + items.map(function (x) { return esc(x.name); }).join(', ') + (isAbs ? ' (absent)' : '') + '</small></span>' +
+      var items = res.assign[p.id].map(function (s) { var i = res.slots.findIndex(function (x, j) { return res.slotPerson[j] === p.id && x.type === s.type && x.task === s.task; }); return slotInfo(t, res, i < 0 ? 0 : i); });
+      return '<li><span class="dot" style="background:' + personColor(res, p.id) + ';border:1px solid #0003"></span><span class="who"><b>' + esc(p.name) + '</b><small>' + (isAbs ? 'Absent, pas dans la roue' : items.map(function (x) { return esc(x.name); }).join(', ')) + '</small></span>' +
         (res.validated ? '' : '<button class="abs" data-act="abs" data-p="' + p.id + '" aria-pressed="' + isAbs + '">Absent</button>') + '</li>';
     }).join('') + '</ul>';
     if (!res.validated) h += '<button class="fab" data-act="valid">Valider ce tour</button><button class="fab sec" data-act="cal">Fermer sans valider</button>';
     else h += '<p class="note">Tour validé.</p>';
     h += '</div>';
     $app.innerHTML = h;
-    if (view.anim) {
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (mode === 'open') {
       setTimeout(function () {
         var b = document.getElementById('bigcase'), w = document.getElementById('wheelbox'); if (!b || !w) return;
         b.style.display = 'none'; w.style.display = 'block';
-        var sp = document.getElementById('spin'), final = 0, turns = 3 * 360 + Math.round(Math.random() * 40);
-        sp.style.transition = 'none'; sp.style.transform = 'rotate(' + (-turns) + 'deg)';
-        void sp.getBoundingClientRect();
-        sp.style.transition = reduce ? 'none' : 'transform 2.8s cubic-bezier(.15,.7,.2,1)'; sp.style.transform = 'rotate(' + final + 'deg)';
-        var af = document.getElementById('after'); setTimeout(function () { if (af) af.style.visibility = 'visible'; }, reduce ? 0 : 2900);
+        spinWheel(function () { var af = document.getElementById('after'); if (af) af.style.visibility = 'visible'; });
       }, reduce ? 0 : 1300);
-      view.anim = false;
-    }
+    } else if (mode === 'respin' && !empty) spinWheel();
   }
 
   /* ---- Historique ---- */
@@ -244,7 +293,7 @@
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]'); if (!el) return;
     var a = el.getAttribute('data-act'), t = view.id ? tour() : null, i = +el.getAttribute('data-i');
-    if (a === 'new') { var nt = newTour(); state.tours.push(nt); save(); go('edit', nt.id); }
+    if (a === 'new') { var nt = newTour(); ensureColors(nt); state.tours.push(nt); save(); go('edit', nt.id); }
     else if (a === 'open') go('cal', el.getAttribute('data-id'));
     else if (a === 'io') ioDialog();
     else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
@@ -252,9 +301,9 @@
     else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des tâches'); return; } go('cal', view.id); }
     else if (a === 'theme') { t.theme = i; save(); renderEdit(); }
     else if (a === 'icon') { t.icon = el.getAttribute('data-n'); save(); renderEdit(); }
-    else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); save(); renderEdit(); }
+    else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'delp') { if (t.people.length > 1) { t.people.splice(i, 1); t.plan = null; save(); renderEdit(); } else toast('Il faut au moins une personne'); }
-    else if (a === 'addk') { t.tasks.push({ name: 'Tâche ' + (t.tasks.length + 1), icon: 'Étoile' }); save(); renderEdit(); }
+    else if (a === 'addk') { t.tasks.push({ name: 'Tâche ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette tâche ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une tâche'); }
     else if (a === 'ikon') {
       dialog('Icône de la tâche', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
@@ -264,19 +313,18 @@
     else if (a === 'case') {
       var next = Object.keys(t.opened).length;
       if (t.opened[i]) { view = { name: 'wheel', id: t.id, n: i }; render(); }
-      else if (i === next) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des tâches'); return; } drawNext(t); view = { name: 'wheel', id: t.id, n: i, anim: true }; render(); }
+      else if (i === next) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des tâches'); return; } drawNext(t); view = { name: 'wheel', id: t.id, n: i, anim: 'open' }; render(); }
       else toast('Ouvrez d\'abord la case ' + (next + 1));
     }
-    else if (a === 'abs') { var r = t.opened[view.n], p = el.getAttribute('data-p'), k = r.absent.indexOf(p); if (k >= 0) r.absent.splice(k, 1); else r.absent.push(p); save(); renderWheel(); }
+    else if (a === 'abs') { var r = t.opened[view.n], p = el.getAttribute('data-p'), k = r.absent.indexOf(p); if (k >= 0) r.absent.splice(k, 1); else r.absent.push(p); redraw(t, r); save(); view.anim = 'respin'; renderWheel(); }
     else if (a === 'valid') {
-      var rr = t.opened[view.n]; rr.validated = true; t.owed = {};
-      rr.absent.forEach(function (pid) { var s = (rr.assign[pid] || []).filter(function (x) { return x.type === 'task'; })[0]; if (s) t.owed[pid] = s.task; });
+      var rr = t.opened[view.n]; rr.validated = true;
       t.history.push(rr); save(); go('cal', t.id); toast('Tour validé');
     }
     else if (a === 'hist') go('hist', t.id);
     else if (a === 'undo') confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
       var n = Object.keys(t.opened).length - 1, r = t.opened[n];
-      t.plan = r.planBefore; t.owed = r.owedBefore || {}; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
+      t.plan = r.planBefore; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
     });
     else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });
   });
