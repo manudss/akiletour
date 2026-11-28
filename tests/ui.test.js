@@ -91,16 +91,34 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   // export
   await click('[data-act=cal]'); await p.waitForSelector('.grid');
   await click('[data-act=back]'); await p.waitForSelector('[data-act=io]');
-  await click('[data-act=io]'); await p.waitForSelector('#io');
-  const dump = await p.$eval('#io', e => e.value); assert.ok(JSON.parse(dump).tours.length === 1);
+  const nBefore = await p.evaluate(() => window.__ak.state().tours.length);
+  await shot('09-accueil-pastel');
+  await click('[data-act=io]'); await p.waitForSelector('[data-dlg="1"]'); await shot('10a-export-import-menu');
+  await click('[data-dlg="1"]'); await p.waitForSelector('#io');
+  const dump = await p.$eval('#io', e => e.value); assert.ok(JSON.parse(dump).tours.length === nBefore);
+  assert.ok(!('known' in JSON.parse(dump)), 'la liste des prénoms déjà saisis n\'est pas exportée');
   await shot('10-export');
-  // import d'une sauvegarde invalide
-  await p.$eval('#io', e => e.value = 'nimporte quoi'); await click('[data-dlg="3"]');
-  // restaurer : vider puis importer
-  await p.$eval('#io', e => e.value = ''); 
-  await p.evaluate(d => { document.getElementById('io').value = d; }, dump);
-  await click('[data-dlg="3"]'); await click('[data-dlg="1"]');
+  // modèle anonymisé : ni historique ni prénoms
+  const pnames = await p.evaluate(() => window.__ak.state().tours.flatMap(t => t.people.map(x => x.name)));
+  await p.click('[name=exm][value=model]'); await p.click('#ex-anon');
+  const anon = await p.$eval('#io', e => e.value);
+  pnames.filter(n => n.length > 2 && !/^Personne \d+$/.test(n)).forEach(n => assert.ok(!anon.includes(n), 'fuite du prénom ' + n));
+  assert.ok(JSON.parse(anon).tours.every(t => t.history.length === 0 && Object.keys(t.opened).length === 0), 'modèle sans historique');
+  await shot('10b-export-modele-anonyme');
+  // import : ajoute sans rien effacer, avec copie de sécurité
+  await click('[data-dlg="0"]'); await click('[data-dlg="2"]'); await p.waitForSelector('#io-in');
+  await p.$eval('#io-in', e => e.value = 'nimporte quoi'); await click('[data-dlg="1"]');
+  assert.strictEqual((await p.$$('[data-im]')).length, 0, 'texte invalide refusé');
+  await p.evaluate(d => { document.getElementById('io-in').value = d; }, anon);
+  await click('[data-dlg="1"]'); await p.waitForSelector('[data-im]'); await shot('10c-import-choix');
+  await click('[data-dlg="1"]'); await p.waitForSelector('.card');
+  assert.strictEqual(await p.evaluate(() => window.__ak.state().tours.length), nBefore * 2, 'cartes ajoutées, aucune effacée');
+  assert.ok(await p.evaluate(() => !!localStorage.getItem('akiletour.v1.backup')), 'copie de sécurité faite');
+  assert.ok(await p.evaluate(() => !window.__ak.state().known.some(n => /^Personne \d+$/.test(n))), 'prénoms anonymes pas proposés');
+  // annuler l'import
+  await click('[data-act=io]'); await p.waitForSelector('[data-dlg="3"]'); await click('[data-dlg="3"]'); await click('[data-dlg="1"]');
   await p.waitForSelector('.card');
+  assert.strictEqual(await p.evaluate(() => window.__ak.state().tours.length), nBefore, 'retour avant import');
   // prénoms déjà saisis proposés au nouveau tour (local, rien de pré-rempli par défaut)
   await click('[data-act=new]'); await p.waitForSelector('#f-name');
   assert.strictEqual((await p.$$('[data-p]')).length, 0, 'aucun prénom pré-rempli');

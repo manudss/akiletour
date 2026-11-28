@@ -12,6 +12,11 @@
   var REST_COLOR = '#90a4ae';
   var state, view = { name: 'home' }, $app = document.getElementById('app'), $dlg = document.getElementById('dlg');
 
+  /* mélange de deux couleurs #rrggbb : part de la seconde, de 0 à 1 */
+  function mix(a, b, k) {
+    var f = function (h, i) { return parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16); };
+    return '#' + [0, 1, 2].map(function (i) { return ('0' + Math.round(f(a, i) * (1 - k) + f(b, i) * k).toString(16)).slice(-2); }).join('');
+  }
   function uid() { return Math.random().toString(36).slice(2, 9); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ic(name, size, color) {
@@ -71,11 +76,11 @@
 
   /* ---- Accueil ---- */
   function renderHome() {
-    var h = '<div class="top"><h1>Akiletour?</h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
+    var h = '<div class="top"><h1><img class="logo" src="logo-blanc.svg" alt="Akiletour?"></h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
     if (!state.tours.length) h += '<p class="note">Aucun tour pour le moment. Créez-en un : choisissez les personnes, les tâches, et ouvrez une case à chaque tour.</p>';
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
-      h += '<button class="card" style="background:' + th[1] + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30) + '</span><span><b>' + esc(t.name) + '</b><small>' +
+      h += '<button class="card" style="background:' + mix(th[1], '#ffffff', 0.78) + ';color:' + mix(th[1], '#000000', 0.62) + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30, mix(th[1], '#000000', 0.55)) + '</span><span><b>' + esc(t.name) + '</b><small>' +
         t.people.length + ' pers. · ' + t.tasks.length + ' tâche' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
     });
     h += '<button class="fab" data-act="new">+ Nouveau tour</button>';
@@ -286,18 +291,61 @@
   }
 
   /* ---- Export / import ---- */
+  var BACKUP_KEY = 'akiletour.v1.backup';
+  function copyText(v) { if (window.Android && Android.copy) Android.copy(v); else if (navigator.clipboard) navigator.clipboard.writeText(v); toast('Copié'); }
+  function shareText(v) { if (window.Android && Android.share) Android.share(v); else if (navigator.share) navigator.share({ text: v }); }
+  function getBackup() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch (e) { return null; } }
   function ioDialog() {
-    var json = JSON.stringify(state);
-    dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Copiez ce texte pour sauvegarder vos tours, ou collez une sauvegarde pour la restaurer.</p><textarea id="io" rows="7" aria-label="Sauvegarde">' + esc(json) + '</textarea>', [
+    var bk = getBackup(), has = bk && bk.state && Array.isArray(bk.state.tours);
+    dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Exportez vos cartes pour les garder ou les partager, ou ajoutez des cartes reçues. Importer n\'efface jamais vos cartes actuelles.</p>' +
+      (has ? '<p class="note" style="margin:0">Copie de sécurité du ' + esc(new Date(bk.ts).toLocaleString('fr-FR')) + ' : ' + bk.state.tours.length + ' carte(s).</p>' : ''), [
       { label: 'Fermer', cls: 'sec' },
-      { label: 'Copier', keep: true, fn: function () { var v = document.getElementById('io').value; if (window.Android && Android.copy) Android.copy(v); else if (navigator.clipboard) navigator.clipboard.writeText(v); toast('Copié'); } },
-      { label: 'Partager', keep: true, fn: function () { var v = document.getElementById('io').value; if (window.Android && Android.share) Android.share(v); else if (navigator.share) navigator.share({ text: v }); } },
-      { label: 'Importer', cls: 'warn', keep: true, fn: function () {
-        try {
-          var d = JSON.parse(document.getElementById('io').value);
-          if (!d || d.v !== 1 || !Array.isArray(d.tours)) throw 0;
-          confirmBox('Remplacer tous les tours actuels par cette sauvegarde ?', 'Remplacer', function () { state = d; save(); go('home'); });
-        } catch (e) { toast('Sauvegarde non reconnue'); }
+      { label: 'Exporter des cartes', keep: true, fn: exportDialog },
+      { label: 'Importer des cartes', keep: true, fn: importDialog }
+    ].concat(has ? [{ label: 'Annuler le dernier import', cls: 'warn', keep: true, fn: function () {
+      confirmBox('Revenir à vos cartes d\'avant le dernier import ?', 'Revenir', function () { state = bk.state; ensureColors && state.tours.forEach(ensureColors); save(); go('home'); toast('Retour à la copie de sécurité'); });
+    } }] : []));
+  }
+  function exportDialog() {
+    var rows = state.tours.map(function (t, i) { return '<label class="chk"><input type="checkbox" data-ex="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches)</small></label>'; }).join('');
+    dialog('Exporter des cartes', '<div class="sec-t">Cartes à exporter</div>' + (rows || '<p class="note">Aucune carte.</p>') +
+      '<div class="sec-t">Contenu</div><label class="chk"><input type="radio" name="exm" value="full" checked> Complet : avec historique et résultats</label>' +
+      '<label class="chk"><input type="radio" name="exm" value="model"> Modèle : sans historique ni résultats</label>' +
+      '<label class="chk"><input type="checkbox" id="ex-anon"> Anonymiser les prénoms (Personne 1, 2...)</label>' +
+      '<textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
+      { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
+      { label: 'Copier', keep: true, fn: function () { copyText(document.getElementById('io').value); } },
+      { label: 'Partager', keep: true, fn: function () { shareText(document.getElementById('io').value); } }]);
+    function upd() {
+      var idx = [].slice.call($dlg.querySelectorAll('[data-ex]')).filter(function (e) { return e.checked; }).map(function (e) { return +e.getAttribute('data-ex'); });
+      var model = $dlg.querySelector('[name=exm]:checked').value === 'model', anon = document.getElementById('ex-anon').checked;
+      document.getElementById('io').value = idx.length ? JSON.stringify(L.buildExport(state, idx, { model: model, anon: anon })) : '';
+    }
+    $dlg.querySelectorAll('input').forEach(function (e) { e.onchange = upd; }); upd();
+  }
+  function importDialog() {
+    dialog('Importer des cartes', '<p class="note" style="margin:0 0 8px">Collez le texte reçu. Vous choisirez ensuite les cartes à ajouter.</p><textarea id="io-in" rows="6" aria-label="Texte à importer"></textarea>', [
+      { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
+      { label: 'Lire', keep: true, fn: function () {
+        var d = L.parseImport(document.getElementById('io-in').value);
+        if (!d || !d.tours.length) { toast('Sauvegarde non reconnue'); return; }
+        importList(d);
+      } }]);
+  }
+  function importList(d) {
+    var rows = d.tours.map(function (t, i) {
+      var n = Object.keys(t.opened || {}).length;
+      return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches, ' + n + ' tour(s) joué(s))</small></label>';
+    }).join('');
+    dialog('Cartes trouvées', (d.model ? '<p class="note" style="margin:0 0 6px">Version modèle : sans historique.</p>' : '') + rows + '<p class="note" style="margin:8px 0 0">Elles sont ajoutées à vos cartes. Rien n\'est effacé, et une copie de sécurité est faite avant.</p>', [
+      { label: 'Retour', cls: 'sec', keep: true, fn: importDialog },
+      { label: 'Ajouter ces cartes', keep: true, fn: function () {
+        var pick = [].slice.call($dlg.querySelectorAll('[data-im]')).filter(function (e) { return e.checked; }).map(function (e) { return d.tours[+e.getAttribute('data-im')]; });
+        if (!pick.length) { toast('Aucune carte choisie'); return; }
+        try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ ts: Date.now(), state: state })); } catch (e) { toast('Copie de sécurité impossible : import annulé'); return; }
+        var added = L.mergeImport(state, pick, uid);
+        added.forEach(function (t) { ensureColors(t); mergeKnown(t); });
+        save(); closeDlg(); go('home'); toast(added.length + ' carte(s) ajoutée(s)');
       } }]);
   }
   function toast(msg) { var d = document.createElement('div'); d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#004d52;color:#fff;padding:10px 16px;border-radius:20px;z-index:20'; d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 1800); }

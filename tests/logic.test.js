@@ -228,3 +228,44 @@ test('sans absent, le cycle prévu n\'est pas modifié (mode ordre fidèle)', ()
     plan = L.advance(plan, people, slots, 'ordre', rng);
   });
 });
+
+/* Export / import */
+function sample() {
+  return { v: 1, known: ['Zélie'], tours: [
+    { id: 'a', name: 'Douches', people: [{ id: 'p1', name: 'Zélie' }, { id: 'p2', name: 'Marcel' }], tasks: [{ name: 'T' }], opened: { 0: { names: { p1: 'Zélie', p2: 'Marcel' }, assign: { p1: [], p2: [] } } }, plan: { order: ['p1', 'p2'] }, history: [{ names: { p1: 'Zélie', p2: 'Marcel' }, assign: { p1: [], p2: [] } }] },
+    { id: 'b', name: 'Avent', people: [{ id: 'p3', name: 'Ugo' }], tasks: [], opened: {}, plan: null, history: [] }] };
+}
+test('export : cartes choisies seulement, jamais la liste des prénoms', () => {
+  const e = L.buildExport(sample(), [1], {});
+  assert.strictEqual(e.tours.length, 1); assert.strictEqual(e.tours[0].id, 'b'); assert.ok(!('known' in e));
+  assert.ok(!JSON.stringify(e).includes('Zélie'));
+});
+test('export anonymisé complet et modèle : aucun prénom ne fuit', () => {
+  [{ anon: true }, { anon: true, model: true }].forEach(o => {
+    const j = JSON.stringify(L.buildExport(sample(), [0, 1], o));
+    ['Zélie', 'Marcel', 'Ugo'].forEach(n => assert.ok(!j.includes(n), n + ' ' + JSON.stringify(o)));
+    assert.ok(j.includes('Personne 1') && j.includes('Personne 2'));
+  });
+  const m = L.buildExport(sample(), [0], { model: true }).tours[0];
+  assert.deepStrictEqual([m.history, m.opened, m.plan], [[], {}, null]);
+});
+test('export ne modifie pas l\'original', () => {
+  const s = sample(); L.buildExport(s, [0], { anon: true, model: true });
+  assert.strictEqual(s.tours[0].people[0].name, 'Zélie'); assert.strictEqual(s.tours[0].history.length, 1);
+});
+test('import : ancien format accepté, invalide refusé', () => {
+  assert.strictEqual(L.parseImport('pas du json'), null);
+  assert.strictEqual(L.parseImport('{"v":2,"tours":[]}'), null);
+  const old = L.parseImport(JSON.stringify({ v: 1, tours: [{ name: 'Ancien', people: [], tasks: [] }, 'x'] }));
+  assert.strictEqual(old.tours.length, 1); assert.deepStrictEqual(old.tours[0].history, []); assert.ok(old.tours[0].id);
+});
+test('import : ajoute sans effacer, identifiants et noms en collision réglés, sans prénoms ajoutés à la liste', () => {
+  const st = sample(); let n = 0;
+  const d = L.parseImport(JSON.stringify(sample()));
+  const added = L.mergeImport(st, d.tours, () => 'nid' + (n++));
+  assert.strictEqual(st.tours.length, 4); assert.strictEqual(added.length, 2);
+  assert.strictEqual(new Set(st.tours.map(t => t.id)).size, 4);
+  assert.deepStrictEqual(st.tours.map(t => t.name), ['Douches', 'Avent', 'Douches (2)', 'Avent (2)']);
+  assert.strictEqual(st.tours[0].history.length, 1);
+  assert.deepStrictEqual(st.known, ['Zélie']);
+});

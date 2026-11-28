@@ -166,9 +166,62 @@
     return best.s;
   }
 
+  /* ---- Export / import ---- */
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function replaceNames(node, map) {
+    if (Array.isArray(node)) { node.forEach(function (x) { replaceNames(x, map); }); return; }
+    if (!node || typeof node !== 'object') return;
+    Object.keys(node).forEach(function (k) {
+      if (k === 'names' && node[k] && typeof node[k] === 'object' && !Array.isArray(node[k])) {
+        Object.keys(node[k]).forEach(function (id) { if (map[id]) node[k][id] = map[id]; });
+      } else replaceNames(node[k], map);
+    });
+  }
+  /* Texte exporté : seulement les tours choisis (indices), jamais la liste des prénoms déjà saisis.
+     model : sans historique ni résultats (cases refermées). anon : prénoms remplacés par "Personne 1", "Personne 2"... */
+  function buildExport(state, indexes, opts) {
+    opts = opts || {};
+    var tours = indexes.map(function (i) { return clone(state.tours[i]); }).filter(Boolean);
+    tours.forEach(function (t) {
+      var map = {};
+      if (opts.anon) t.people.forEach(function (p, i) { map[p.id] = 'Personne ' + (i + 1); });
+      if (opts.model) { t.opened = {}; t.plan = null; t.history = []; delete t.stats; }
+      else if (opts.anon) replaceNames(t, map);
+      if (opts.anon) t.people.forEach(function (p) { p.name = map[p.id]; });
+    });
+    return { v: 1, app: 'akiletour', model: !!opts.model, anon: !!opts.anon, tours: tours };
+  }
+  /* Lecture d'une sauvegarde, anciens formats compris (v1 sans "app", tours complets). Renvoie la liste ou null. */
+  function parseImport(text) {
+    var d;
+    try { d = JSON.parse(text); } catch (e) { return null; }
+    if (!d || d.v !== 1 || !Array.isArray(d.tours)) return null;
+    var ok = d.tours.filter(function (t) { return t && typeof t === 'object' && Array.isArray(t.people) && Array.isArray(t.tasks); });
+    ok.forEach(function (t) {
+      if (!t.opened || typeof t.opened !== 'object') t.opened = {};
+      if (!Array.isArray(t.history)) t.history = [];
+      if (!t.name) t.name = 'Tour importé';
+      if (!t.id) t.id = 'x' + Math.random().toString(36).slice(2, 9);
+    });
+    return { tours: ok, model: !!d.model, anon: !!d.anon };
+  }
+  /* Ajoute les tours choisis sans toucher à l'existant. Identifiant déjà pris : nouvel identifiant.
+     Nom déjà pris : " (2)", " (3)"... Renvoie les tours ajoutés. */
+  function mergeImport(state, tours, newId) {
+    var ids = state.tours.map(function (t) { return t.id; }), names = state.tours.map(function (t) { return t.name; }), added = [];
+    tours.forEach(function (src) {
+      var t = clone(src);
+      while (ids.indexOf(t.id) >= 0) t.id = newId();
+      var base = t.name, n = 2;
+      while (names.indexOf(t.name) >= 0) t.name = base + ' (' + (n++) + ')';
+      ids.push(t.id); names.push(t.name); state.tours.push(t); added.push(t);
+    });
+    return added;
+  }
+
   var api = {
     rngFrom: rngFrom, shuffle: shuffle, randInt: randInt, buildSlots: buildSlots, assign: assign,
-    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, balance: balance, bestShift: bestShift
+    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, buildExport: buildExport, parseImport: parseImport, mergeImport: mergeImport, balance: balance, bestShift: bestShift
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AkLogic = api;
 })(typeof window !== 'undefined' ? window : this);

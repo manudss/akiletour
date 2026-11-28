@@ -55,3 +55,9 @@ table{border-collapse:collapse;margin:6px 16px;width:calc(100% - 32px);font-size
 th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,td:first-child{text-align:left}
 @media (prefers-reduced-motion:reduce){.case,.door,.bigcase .door{transition:none;animation:none}}
 .sugg{display:flex;flex-wrap:wrap;gap:8px;margin:0 16px}.sg{display:inline-flex;border-radius:22px;overflow:hidden;border:2px solid var(--c);background:#fff}.sg button{background:transparent;color:var(--d);min-height:40px;border-radius:0;padding:6px 12px}.sg .x{padding:6px 10px;color:#777}
+
+.top h1 .logo{height:34px;width:auto;display:block}
+.card .ic{background:#ffffff99}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0;min-height:36px}
+.chk input{width:22px;height:22px;flex:none}
+.chk small{opacity:.7}
