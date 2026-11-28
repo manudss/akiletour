@@ -13,5 +13,13 @@ const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
   }
   for (const [d, s] of Object.entries(sizes)) await render(s, path.join(__dirname, `../app/src/main/res/mipmap-${d}/ic_launcher.png`));
   await render(512, path.join(__dirname, '../docs/play-store/icon-512.png'), true);
+  /* Icône adaptative (Android 8+) : premier plan 108 dp avec marge de sécurité, fond turquoise uni. */
+  const fg = fs.readFileSync(path.join(__dirname, '../docs/play-store/icone-premier-plan.svg'), 'utf8');
+  const dens = { mdpi: 108, hdpi: 162, xhdpi: 216, xxhdpi: 324, xxxhdpi: 432 };
+  for (const [d, s] of Object.entries(dens)) {
+    await p.setViewport({ width: s, height: s });
+    await p.setContent('<body style="margin:0;background:transparent">' + fg.replace('width="108" height="108"', `width="${s}" height="${s}"`) + '</body>');
+    await p.screenshot({ path: path.join(__dirname, `../app/src/main/res/mipmap-${d}/ic_launcher_foreground.png`), omitBackground: true, clip: { x: 0, y: 0, width: s, height: s } });
+  }
   await b.close();
 })();
