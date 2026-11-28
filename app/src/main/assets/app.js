@@ -141,6 +141,7 @@
     var tk = t.tasks[s.task] || { name: '?', icon: 'Roue' };
     return { name: tk.name, icon: tk.icon, color: PAL[s.task % PAL.length] };
   }
+  function ink(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1b1b1b' : '#fff'; }
   function pt(r, a) { var x = a * Math.PI / 180; return [(r * Math.sin(x)).toFixed(2), (-r * Math.cos(x)).toFixed(2)]; }
   function sector(r0, r1, a0, a1) {
     var p0 = pt(r1, a0), p1 = pt(r1, a1), p2 = pt(r0, a1), p3 = pt(r0, a0), big = (a1 - a0) > 180 ? 1 : 0;
@@ -152,14 +153,14 @@
       var a0 = i * step, a1 = (i + 1) * step, mid = (a0 + a1) / 2, info = slotInfo(t, res, i), pid = res.slotPerson[i];
       inner += '<path d="' + sector(24, 150, a0, a1) + '" fill="' + info.color + '" stroke="#fff" stroke-width="2"/>';
       var c = pt(98, mid), lab = info.name.length > 11 ? info.name.slice(0, 10) + '…' : info.name;
-      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-10 -16) scale(.83)">' + ic(info.icon, 24, '#fff').replace(/^<svg[^>]*>/, '<g fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g><text y="14" text-anchor="middle" font-size="' + (n > 9 ? 8 : 10) + '" font-weight="700" fill="#fff" stroke="#0006" stroke-width=".4">' + esc(lab) + '</text></g>';
+      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-10 -16) scale(.83)">' + ic(info.icon, 24, ink(info.color)).replace(/^<svg[^>]*>/, '<g fill="none" stroke="' + ink(info.color) + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g><text y="14" text-anchor="middle" font-size="' + (n > 9 ? 8 : 10) + '" font-weight="700" fill="' + ink(info.color) + '">' + esc(lab) + '</text></g>';
       var bottom = mid > 90 && mid < 270, r = bottom ? 174 : 164, s0, s1, name = res.names[pid] || '?';
       var q0 = pt(r, a0 + 1.5), q1 = pt(r, a1 - 1.5);
       var arc = bottom ? 'M' + q1 + 'A' + r + ' ' + r + ' 0 0 0 ' + q0 : 'M' + q0 + 'A' + r + ' ' + r + ' 0 0 1 ' + q1;
       var arcLen = r * (step - 3) * Math.PI / 180, fs = Math.max(7, Math.min(15, arcLen / (name.length * 0.62)));
       outer += '<path d="' + sector(150, 192, a0, a1) + '" fill="' + personColor(t, pid) + '" stroke="#fff" stroke-width="2"/>';
       defs += '<path id="arc' + i + '" d="' + arc + '"/>';
-      outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="#fff" stroke="#0007" stroke-width=".5" text-anchor="middle"><textPath href="#arc' + i + '" startOffset="50%">' + esc(name) + '</textPath></text>';
+      outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ink(personColor(t, pid)) + '" text-anchor="middle"><textPath href="#arc' + i + '" startOffset="50%">' + esc(name) + '</textPath></text>';
     }
     return '<svg class="wheel" viewBox="-200 -204 400 404" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return (res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name; }).join(' ; ') + '"><defs>' + defs + '</defs>' +
       '<g class="spin" id="spin" style="transform:rotate(' + (spinTo ? -spinTo : 0) + 'deg)">' + outer + '</g>' + inner +
@@ -170,7 +171,7 @@
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>Case ' + (res.n + 1) + '</h1></div>';
     if (view.anim) h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + wheelSvg(t, res, 0) + '</div>';
     else h += '<div id="wheelbox">' + wheelSvg(t, res, 0) + '</div>';
-    h += '<ul class="list" id="assign">' + t.people.map(function (p) {
+    h += '<div id="after"' + (view.anim ? ' style="visibility:hidden"' : '') + '><ul class="list" id="assign">' + t.people.map(function (p) {
       if (!res.assign[p.id]) return '';
       var items = res.assign[p.id].map(function (s) { var i = res.slots.findIndex(function (x, j) { return res.slotPerson[j] === p.id && x.type === s.type && x.task === s.task; }); return slotInfo(t, res, i < 0 ? 0 : i); });
       var isAbs = res.absent.indexOf(p.id) >= 0;
@@ -179,6 +180,7 @@
     }).join('') + '</ul>';
     if (!res.validated) h += '<button class="fab" data-act="valid">Valider ce tour</button><button class="fab sec" data-act="cal">Fermer sans valider</button>';
     else h += '<p class="note">Tour validé.</p>';
+    h += '</div>';
     $app.innerHTML = h;
     if (view.anim) {
       var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -189,6 +191,7 @@
         sp.style.transition = 'none'; sp.style.transform = 'rotate(' + (-turns) + 'deg)';
         void sp.getBoundingClientRect();
         sp.style.transition = reduce ? 'none' : 'transform 2.8s cubic-bezier(.15,.7,.2,1)'; sp.style.transform = 'rotate(' + final + 'deg)';
+        var af = document.getElementById('after'); setTimeout(function () { if (af) af.style.visibility = 'visible'; }, reduce ? 0 : 2900);
       }, reduce ? 0 : 1300);
       view.anim = false;
     }
