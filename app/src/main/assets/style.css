@@ -62,3 +62,7 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 .chk{display:flex;align-items:center;gap:8px;margin:6px 0;min-height:36px}
 .chk input{width:22px;height:22px;flex:none}
 .chk small{opacity:.7}
+
+.list.stag>li{opacity:0;transform:translateY(10px)}
+.list.stag>li.in{opacity:1;transform:none;transition:opacity .22s ease-out,transform .22s ease-out}
+@media (prefers-reduced-motion:reduce){.list.stag>li.in{transition:none}}

@@ -40,6 +40,8 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.waitForSelector('#bigcase'); await shot('04-ouverture-volet');
   await new Promise(r => setTimeout(r, 1700)); await shot('05-roue-en-rotation');
   await new Promise(r => setTimeout(r, 3200)); await shot('06-roue-posee');
+  await new Promise(r => setTimeout(r, 700));
+  assert.strictEqual(await p.$$eval('#assign > li', x => x.filter(e => e.classList.contains('in')).length), 5, 'toutes les personnes affichées après l\'animation');
   const names = await p.$$eval('.wheel textPath', x => x.map(e => e.textContent));
   assert.strictEqual(names.length, 5);
   // couleurs : personnes (pastel) et tâches (vives) toutes distinctes, personnes et tâches jamais confondues

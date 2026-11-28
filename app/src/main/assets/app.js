@@ -240,6 +240,12 @@
       '<g class="spin" id="spin">' + outer + '</g>' + inner +
       '<circle r="24" fill="#004d52" stroke="#fff" stroke-width="3"/><path d="M-9 -26 L9 -26 L0 -14 Z" fill="#ffb300" stroke="#004d52" transform="translate(0 -170)"/></svg>';
   }
+  /* Après la rotation, les personnes apparaissent l'une après l'autre, vite (70 ms d'écart). */
+  function revealList() {
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var items = [].slice.call(document.querySelectorAll('#assign.stag > li'));
+    items.forEach(function (li, i) { setTimeout(function () { li.classList.add('in'); }, reduce ? 0 : 70 * i); });
+  }
   function spinWheel(done) {
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var sp = document.getElementById('spin'); if (!sp) return;
@@ -255,7 +261,7 @@
     var empty = !res.slots.length;
     if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
     else h += '<div id="wheelbox">' + (empty ? '<p class="note">Tout le monde est absent : pas de roue pour ce tour.</p>' : wheelSvg(t, res)) + '</div>';
-    h += '<div id="after"' + (mode === 'open' ? ' style="visibility:hidden"' : '') + '><ul class="list" id="assign">' + t.people.map(function (p) {
+    h += '<div id="after"' + (mode === 'open' ? ' style="visibility:hidden"' : '') + '><ul class="list' + (mode === 'open' || mode === 'respin' ? ' stag' : '') + '" id="assign">' + t.people.map(function (p) {
       if (!res.assign[p.id]) return '';
       var isAbs = res.absent.indexOf(p.id) >= 0;
       var items = res.assign[p.id].map(function (s) { var i = res.slots.findIndex(function (x, j) { return res.slotPerson[j] === p.id && x.type === s.type && x.task === s.task; }); return slotInfo(t, res, i < 0 ? 0 : i); });
@@ -271,9 +277,9 @@
       setTimeout(function () {
         var b = document.getElementById('bigcase'), w = document.getElementById('wheelbox'); if (!b || !w) return;
         b.style.display = 'none'; w.style.display = 'block';
-        spinWheel(function () { var af = document.getElementById('after'); if (af) af.style.visibility = 'visible'; });
+        spinWheel(function () { var af = document.getElementById('after'); if (af) af.style.visibility = 'visible'; revealList(); });
       }, reduce ? 0 : 1300);
-    } else if (mode === 'respin' && !empty) spinWheel();
+    } else if (mode === 'respin' && !empty) spinWheel(revealList);
   }
 
   /* ---- Historique ---- */
