@@ -54,3 +54,4 @@ input[type=text],input[type=number],select,textarea{font:inherit;padding:10px 12
 table{border-collapse:collapse;margin:6px 16px;width:calc(100% - 32px);font-size:14px}
 th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,td:first-child{text-align:left}
 @media (prefers-reduced-motion:reduce){.case,.door,.bigcase .door{transition:none;animation:none}}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:0 16px}.sg{display:inline-flex;border-radius:22px;overflow:hidden;border:2px solid var(--c);background:#fff}.sg button{background:transparent;color:var(--d);min-height:40px;border-radius:0;padding:6px 12px}.sg .x{padding:6px 10px;color:#777}

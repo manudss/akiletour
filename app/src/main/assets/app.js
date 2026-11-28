@@ -21,6 +21,7 @@
     try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
     if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
     state.tours.forEach(ensureColors);
+    if (!Array.isArray(state.known)) { state.known = []; state.tours.forEach(mergeKnown); }
   }
   function freeColor(list, used) {
     for (var i = 0; i < list.length; i++) if (used.indexOf(list[i]) < 0) return list[i];
@@ -31,18 +32,26 @@
     t.people.forEach(function (p) { if (!p.color) p.color = freeColor(PASTEL, t.people.map(function (x) { return x.color; }).filter(Boolean)); });
     t.tasks.forEach(function (k) { if (!k.color) k.color = freeColor(PAL, t.tasks.map(function (x) { return x.color; }).filter(Boolean)); });
   }
+  /* Prénoms déjà saisis, gardés sur l'appareil pour les proposer aux prochains tours. */
+  function mergeKnown(t) {
+    var low = state.known.map(function (x) { return x.toLowerCase(); });
+    t.people.forEach(function (p) {
+      var n = String(p.name || '').trim();
+      if (!n || /^Personne \d+$/.test(n) || low.indexOf(n.toLowerCase()) >= 0) return;
+      state.known.push(n); low.push(n.toLowerCase());
+    });
+  }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
   function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
   function newTour() {
     return {
       id: uid(), name: 'Nouveau tour', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
-      people: [{ id: uid(), name: 'Alice' }, { id: uid(), name: 'Bruno' }, { id: uid(), name: 'Chloé' }],
-      tasks: [{ name: 'Vaisselle', icon: 'Vaisselle' }, { name: 'Poubelle', icon: 'Poubelle' }],
+      people: [], tasks: [],
       opened: {}, plan: null, history: []
     };
   }
-  function go(name, id) { view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
+  function go(name, id) { if (view.name === 'edit' && tour()) { mergeKnown(tour()); save(); } view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
   window.__back = function () {
     if ($dlg.innerHTML) { closeDlg(); return true; }
     if (view.name === 'home') return false;
@@ -88,7 +97,7 @@
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
     h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
       return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
-    }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>';
+    }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>' + suggestions(t);
     h += '<div class="sec-t">Tâches (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
       return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une tâche</button>';
@@ -98,8 +107,19 @@
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
     var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 24)); save(); };
     var md = document.getElementById('f-mode'); md.onchange = function () { t.mode = md.value; t.plan = null; save(); };
-    $app.querySelectorAll('[data-p]').forEach(function (el) { el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); }; });
+    $app.querySelectorAll('[data-p]').forEach(function (el) {
+      el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); };
+      el.onchange = function () { mergeKnown(t); save(); };
+    });
     $app.querySelectorAll('[data-k]').forEach(function (el) { el.oninput = function () { t.tasks[+el.getAttribute('data-k')].name = el.value; save(); }; });
+  }
+  function suggestions(t) {
+    var cur = t.people.map(function (p) { return String(p.name).trim().toLowerCase(); });
+    var list = state.known.filter(function (n) { return cur.indexOf(n.toLowerCase()) < 0; });
+    if (!list.length) return '';
+    return '<div class="sec-t">Personnes déjà utilisées</div><div class="sugg">' + list.map(function (n) {
+      return '<span class="sg"><button data-act="sugg" data-n="' + esc(n) + '" aria-label="Ajouter ' + esc(n) + '">+ ' + esc(n) + '</button><button class="x" data-act="forget" data-n="' + esc(n) + '" aria-label="Retirer ' + esc(n) + ' de la liste">✕</button></span>';
+    }).join('') + '</div>';
   }
   function planText(t) {
     var n = t.people.length, m = t.tasks.length;
@@ -302,6 +322,8 @@
     else if (a === 'theme') { t.theme = i; save(); renderEdit(); }
     else if (a === 'icon') { t.icon = el.getAttribute('data-n'); save(); renderEdit(); }
     else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); ensureColors(t); save(); renderEdit(); }
+    else if (a === 'sugg') { t.people.push({ id: uid(), name: el.getAttribute('data-n') }); ensureColors(t); save(); renderEdit(); }
+    else if (a === 'forget') { var nn = el.getAttribute('data-n'); state.known = state.known.filter(function (x) { return x !== nn; }); save(); renderEdit(); }
     else if (a === 'delp') { if (t.people.length > 1) { t.people.splice(i, 1); t.plan = null; save(); renderEdit(); } else toast('Il faut au moins une personne'); }
     else if (a === 'addk') { t.tasks.push({ name: 'Tâche ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette tâche ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une tâche'); }

@@ -16,8 +16,9 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await click('[data-act=new]');
   await p.waitForSelector('#f-name');
   await p.$eval('#f-name', e => { e.value = 'Douche du soir'; e.dispatchEvent(new Event('input')); });
-  await click('[data-act=addp]'); await click('[data-act=addp]');
-  await click('[data-act=addk]');
+  for (let i = 0; i < 5; i++) await click('[data-act=addp]');
+  for (let i = 0; i < 3; i++) await click('[data-act=addk]');
+  await p.$eval('[data-p="0"]', e => { e.value = 'Alice'; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); });
   await shot('02-reglages');
   // clavier simulé (hauteur 330 px) : le champ ciblé doit rester visible au-dessus du clavier
   await p.evaluate(() => window.__kb(330));
@@ -100,6 +101,19 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.evaluate(d => { document.getElementById('io').value = d; }, dump);
   await click('[data-dlg="3"]'); await click('[data-dlg="1"]');
   await p.waitForSelector('.card');
+  // prénoms déjà saisis proposés au nouveau tour (local, rien de pré-rempli par défaut)
+  await click('[data-act=new]'); await p.waitForSelector('#f-name');
+  assert.strictEqual((await p.$$('[data-p]')).length, 0, 'aucun prénom pré-rempli');
+  assert.deepStrictEqual(await p.$$eval('[data-act=sugg]', x => x.map(e => e.dataset.n)), ['Alice']);
+  await click('[data-act=sugg]');
+  assert.strictEqual((await p.$$eval('[data-p]', x => x.map(e => e.value))).join(), 'Alice');
+  assert.strictEqual((await p.$$('[data-act=sugg]')).length, 0, 'pas de doublon proposé');
+  await p.reload(); await p.waitForSelector('.card');
+  assert.deepStrictEqual(await p.evaluate(() => window.__ak.state().known), ['Alice'], 'liste gardée après rechargement');
+  // suppression d'un tour : le prénom reste proposé
+  await p.evaluate(() => { const s = window.__ak.state(); s.tours = [s.tours[0]]; localStorage.setItem('akiletour.v1', JSON.stringify(s)); });
+  await p.reload(); await p.waitForSelector('.card');
+  assert.deepStrictEqual(await p.evaluate(() => window.__ak.state().known), ['Alice']);
   // desktop
   await p.setViewport({ width: 1100, height: 800 }); await shot('11-bureau');
   assert.deepStrictEqual(errors, []);
