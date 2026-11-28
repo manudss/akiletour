@@ -206,13 +206,18 @@
     for (i = 0; i < n; i++) {
       var a0 = i * step, a1 = (i + 1) * step, mid = (a0 + a1) / 2, info = slotInfo(t, res, i), ik = ink(info.color);
       inner += '<path d="' + sector(24, 150, a0, a1) + '" fill="' + info.color + '" stroke="#fff" stroke-width="2"/>';
-      /* Libellé entier, sur une à trois lignes, taille adaptée à la largeur de la part. */
-      var rr = n > 8 ? 108 : 96, c = pt(rr, mid), chord = 2 * rr * Math.sin(step * Math.PI / 360) * 0.86;
-      var base = n > 9 ? 8.5 : 11, lines = wrapLabel(info.name, Math.max(6, Math.floor(chord / (base * 0.58)))), longest = 0;
+      /* Libellé entier, sur une à trois lignes. Pictogramme et texte grandissent avec la part (jusqu'à 5 parts : grands),
+         et un vrai espace (gap) les sépare : bloc centré sur la part, pictogramme au-dessus du texte. */
+      var rr = n > 8 ? 106 : (n > 5 ? 100 : 94), c = pt(rr, mid), chord = 2 * rr * Math.sin(step * Math.PI / 360) * 0.88;
+      var base = n <= 5 ? 15 : n <= 7 ? 13.5 : n <= 9 ? 11.5 : 9.5;
+      var lines = wrapLabel(info.name, Math.max(5, Math.floor(chord / (base * 0.58)))), longest = 0;
       lines.forEach(function (l) { longest = Math.max(longest, l.length); });
-      var fs = Math.max(6, Math.min(base, chord / (longest * 0.6)));
-      inner += '<g transform="translate(' + c[0] + ' ' + c[1] + ')"><g transform="translate(-9 ' + (-12 - (lines.length - 1) * fs * 0.6 - 4) + ') scale(.75)">' + ic(info.icon, 24, ik).replace(/^<svg[^>]*>/, '<g fill="none" stroke="' + ik + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g>' +
-        lines.map(function (l, li) { return '<text y="' + (6 + li * fs * 1.15 - (lines.length - 1) * fs * 0.55).toFixed(1) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ik + '">' + esc(l) + '</text>'; }).join('') + '</g>';
+      var fs = Math.max(6.5, Math.min(base, chord / (longest * 0.6))), lh = fs * 1.18;
+      var isz = Math.max(15, Math.min(n <= 5 ? 34 : n <= 7 ? 28 : 22, chord * 0.42)), gap = Math.max(4, fs * 0.45);
+      var H = isz + gap + lines.length * lh, top = -H / 2;
+      var ix = -isz / 2, iy = top;
+      inner += '<g transform="translate(' + (+c[0]).toFixed(1) + ' ' + (+c[1]).toFixed(1) + ')"><g transform="translate(' + ix.toFixed(1) + ' ' + iy.toFixed(1) + ') scale(' + (isz / 24).toFixed(3) + ')">' + ic(info.icon, 24, ik).replace(/^<svg[^>]*>/, '<g fill="none" stroke="' + ik + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, '</g>') + '</g>' +
+        lines.map(function (l, li) { return '<text y="' + (top + isz + gap + fs * 0.9 + li * lh).toFixed(1) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ik + '">' + esc(l) + '</text>'; }).join('') + '</g>';
     }
     /* Anneau extérieur : une seule plage par personne quand ses parts se suivent. */
     var groups = [];
