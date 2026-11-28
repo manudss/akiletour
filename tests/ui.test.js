@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.html');
 const SHOT = process.env.SHOTS || path.resolve(__dirname, '../shots');
+require('fs').mkdirSync(SHOT, { recursive: true });
 (async () => {
   const b = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--allow-file-access-from-files'] });
   const p = await b.newPage(); await p.setViewport({ width: 390, height: 800, deviceScaleFactor: 2 });
@@ -18,6 +19,13 @@ const SHOT = process.env.SHOTS || path.resolve(__dirname, '../shots');
   await click('[data-act=addp]'); await click('[data-act=addp]');
   await click('[data-act=addk]');
   await shot('02-reglages');
+  // clavier simulé (hauteur 330 px) : le champ ciblé doit rester visible au-dessus du clavier
+  await p.evaluate(() => window.__kb(330));
+  await p.focus('[data-p="2"]'); await new Promise(r => setTimeout(r, 400));
+  const vis = await p.$eval('[data-p="2"]', e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, limit: innerHeight - 330 }; });
+  assert.ok(vis.top >= 0 && vis.bottom <= vis.limit, 'champ visible au-dessus du clavier ' + JSON.stringify(vis));
+  await shot('02b-clavier');
+  await p.evaluate(() => window.__kb(0));
   await p.$eval('#f-cases', e => { e.value = '12'; e.dispatchEvent(new Event('change')); });
   await click('[data-act=theme][data-i="7"]');
   await click('[data-act=cal]');

@@ -281,6 +281,17 @@
     else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });
   });
 
+  /* Clavier : Android nous donne la hauteur du clavier, la page réserve la place sans redimensionner la WebView. */
+  window.__kb = function (h) {
+    document.documentElement.style.setProperty('--kb', h + 'px');
+    if (h > 0) keepVisible();
+  };
+  function keepVisible() {
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) setTimeout(function () { el.scrollIntoView({ block: 'center', behavior: 'auto' }); }, 60);
+  }
+  document.addEventListener('focusin', function () { if (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) > 0) keepVisible(); });
+
   load(); render();
   window.__ak = { state: function () { return state; }, view: function () { return view; } };
 })();

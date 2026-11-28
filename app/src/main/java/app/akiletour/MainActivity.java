@@ -72,10 +72,16 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
-                int l, t, r, bt;
+                int l, t, r, bt, kb = 0;
                 if (Build.VERSION.SDK_INT >= 30) {
-                    android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                    android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                    android.graphics.Insets k = in.getInsets(WindowInsets.Type.ime());
                     l = i.left; t = i.top; r = i.right; bt = i.bottom;
+                    kb = Math.max(0, k.bottom - i.bottom);
+                    /* Le clavier ne redimensionne pas la WebView : la page réserve elle-même la place. */
+                    final float d = getResources().getDisplayMetrics().density;
+                    final int kbCss = Math.round(kb / d);
+                    web.evaluateJavascript("window.__kb && window.__kb(" + kbCss + ")", null);
                 } else {
                     l = in.getSystemWindowInsetLeft(); t = in.getSystemWindowInsetTop();
                     r = in.getSystemWindowInsetRight(); bt = in.getSystemWindowInsetBottom();
@@ -84,6 +90,7 @@ public class MainActivity extends Activity {
                 return in;
             }
         });
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         setContentView(root);
         web.loadUrl("file:///android_asset/index.html");
     }
