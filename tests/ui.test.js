@@ -100,11 +100,31 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await shot('10-export');
   // modèle anonymisé : ni historique ni prénoms
   const pnames = await p.evaluate(() => window.__ak.state().tours.flatMap(t => t.people.map(x => x.name)));
-  await p.click('[name=exm][value=model]'); await p.click('#ex-anon');
+  await p.click('[name=exm][value=model]');
+  assert.ok(await p.$eval('#ex-anon', e => e.checked), 'Modèle active l\'anonymisation par défaut');
+  assert.ok(await p.$eval('#ex-warn', e => e.textContent.includes('relisez')), 'avertissement textes libres');
   const anon = await p.$eval('#io', e => e.value);
   pnames.filter(n => n.length > 2 && !/^Personne \d+$/.test(n)).forEach(n => assert.ok(!anon.includes(n), 'fuite du prénom ' + n));
   assert.ok(JSON.parse(anon).tours.every(t => t.history.length === 0 && Object.keys(t.opened).length === 0), 'modèle sans historique');
   await shot('10b-export-modele-anonyme');
+  // aucune carte cochée : message, pas de texte
+  await p.$$eval('[data-ex]', x => x.forEach(e => e.click()));
+  assert.strictEqual(await p.$eval('#io', e => e.value), ''); assert.ok(await p.$eval('#ex-none', e => !e.hidden));
+  await p.$$eval('[data-ex]', x => x.forEach(e => e.click()));
+  // beaucoup de cartes : la boîte défile et les boutons restent atteignables
+  await p.evaluate(() => { const s = window.__ak.state(), t0 = JSON.parse(JSON.stringify(s.tours[0])); for (let i = 0; i < 40; i++) { const c = JSON.parse(JSON.stringify(t0)); c.id = 'big' + i; c.name = 'Carte ' + i; s.tours.push(c); } });
+  await click('[data-dlg="0"]'); await click('[data-dlg="1"]'); await p.waitForSelector('#io');
+  const geo = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-dlg]')].map(e => e.getBoundingClientRect()); const bodyEl = document.querySelector('.dlg>div>div:nth-child(2)'); return { maxBottom: Math.max(...b.map(r => r.bottom)), minTop: Math.min(...b.map(r => r.top)), h: innerHeight, scroll: bodyEl.scrollHeight > bodyEl.clientHeight }; });
+  assert.ok(geo.maxBottom <= geo.h && geo.minTop >= 0 && geo.scroll, 'boutons visibles et liste défilante ' + JSON.stringify(geo));
+  await shot('10d-export-beaucoup');
+  await p.evaluate(n => { const s = window.__ak.state(); s.tours.length = n; }, nBefore);
+  await p.reload(); await p.waitForSelector('.card');
+  await click('[data-act=io]'); await click('[data-dlg="1"]'); await p.waitForSelector('#io'); await p.click('[name=exm][value=model]');
+  await click('[data-dlg="0"]'); await click('[data-dlg="2"]'); await p.waitForSelector('#io-in'); await p.evaluate(d => { document.getElementById('io-in').value = d; }, await p.evaluate(() => JSON.stringify(window.__ak.state())));
+  await click('[data-dlg="0"]'); await click('[data-dlg="0"]');
+  await p.evaluate(() => 0);
+  await click('[data-act=io]'); await click('[data-dlg="2"]'); await p.waitForSelector('#io-in');
+  await p.evaluate(d => { document.getElementById('io-in').value = d; }, anon);
   // import : ajoute sans rien effacer, avec copie de sécurité
   await click('[data-dlg="0"]'); await click('[data-dlg="2"]'); await p.waitForSelector('#io-in');
   await p.$eval('#io-in', e => e.value = 'nimporte quoi'); await click('[data-dlg="1"]');

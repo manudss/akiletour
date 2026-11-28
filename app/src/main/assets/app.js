@@ -312,7 +312,7 @@
       '<div class="sec-t">Contenu</div><label class="chk"><input type="radio" name="exm" value="full" checked> Complet : avec historique et résultats</label>' +
       '<label class="chk"><input type="radio" name="exm" value="model"> Modèle : sans historique ni résultats</label>' +
       '<label class="chk"><input type="checkbox" id="ex-anon"> Anonymiser les prénoms (Personne 1, 2...)</label>' +
-      '<textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
+      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de cartes et de tâches restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune carte cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
       { label: 'Copier', keep: true, fn: function () { copyText(document.getElementById('io').value); } },
       { label: 'Partager', keep: true, fn: function () { shareText(document.getElementById('io').value); } }]);
@@ -320,8 +320,11 @@
       var idx = [].slice.call($dlg.querySelectorAll('[data-ex]')).filter(function (e) { return e.checked; }).map(function (e) { return +e.getAttribute('data-ex'); });
       var model = $dlg.querySelector('[name=exm]:checked').value === 'model', anon = document.getElementById('ex-anon').checked;
       document.getElementById('io').value = idx.length ? JSON.stringify(L.buildExport(state, idx, { model: model, anon: anon })) : '';
+      document.getElementById('ex-none').hidden = idx.length > 0;
     }
-    $dlg.querySelectorAll('input').forEach(function (e) { e.onchange = upd; }); upd();
+    $dlg.querySelectorAll('input').forEach(function (e) { e.onchange = upd; });
+    $dlg.querySelectorAll('[name=exm]').forEach(function (e) { e.addEventListener('change', function () { if (e.value === 'model' && e.checked) document.getElementById('ex-anon').checked = true; upd(); }); });
+    upd();
   }
   function importDialog() {
     dialog('Importer des cartes', '<p class="note" style="margin:0 0 8px">Collez le texte reçu. Vous choisirez ensuite les cartes à ajouter.</p><textarea id="io-in" rows="6" aria-label="Texte à importer"></textarea>', [
