@@ -51,7 +51,7 @@
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
   function newTour() {
     return {
-      id: uid(), name: 'Nouvelle roue', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
+      id: uid(), name: 'Nouvelle roue', theme: 3, icon: 'Balai', cases: 30, mode: 'ordre',
       people: [], tasks: [],
       opened: {}, plan: null, history: []
     };
