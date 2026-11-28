@@ -98,11 +98,11 @@
   /* ---- Accueil ---- */
   function renderHome() {
     var h = '<div class="top"><h1><img class="logo" src="logo-blanc.svg" alt="Akiletour?"></h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
-    if (!state.tours.length) h += '<p class="note">Aucune roue pour le moment. Créez-en une : choisissez les personnes, les tâches, et ouvrez une case à chaque tour.</p>';
+    if (!state.tours.length) h += '<p class="note">Aucune roue pour le moment. Créez-en une : choisissez les personnes, les options, et ouvrez une case à chaque tour.</p>';
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
       h += '<button class="card" style="background:' + mix(th[1], '#ffffff', 0.78) + ';color:' + mix(th[1], '#000000', 0.62) + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30, mix(th[1], '#000000', 0.55)) + '</span><span><b>' + esc(t.name) + '</b><small>' +
-        t.people.length + ' pers. · ' + t.tasks.length + ' tâche' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
+        t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
     });
     h += '<button class="fab" data-act="new">+ Nouvelle roue</button>';
     $app.innerHTML = h;
@@ -124,9 +124,9 @@
     h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
       return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>' + suggestions(t);
-    h += '<div class="sec-t">Tâches (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
-      return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
-    }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une tâche</button>';
+    h += '<div class="sec-t">Options (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
+      return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Option ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
+    }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une option</button>';
     h += '<p class="note">' + planText(t) + '</p>';
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
@@ -153,9 +153,9 @@
   }
   function planText(t) {
     var n = t.people.length, m = t.tasks.length;
-    if (!n || !m) return 'Ajoutez au moins une personne et une tâche.';
+    if (!n || !m) return 'Ajoutez au moins une personne et une option.';
     var slots = L.buildSlots(n, m), rests = slots.filter(function (s) { return s.type === 'rest'; }).length;
-    return 'La roue a ' + slots.length + ' parts égales' + (rests ? ' dont ' + rests + ' repos' : '') + '. Sur un cycle de ' + (n >= m ? n : n) + ' tours, chacun fait chaque tâche une fois' + (rests ? ' et les repos sont partagés' : '') + '.';
+    return 'La roue a ' + slots.length + ' parts égales' + (rests ? ' dont ' + rests + ' repos' : '') + '. Sur un cycle de ' + (n >= m ? n : n) + ' tours, chacun fait chaque option une fois' + (rests ? ' et les repos sont partagés' : '') + '.';
   }
 
   /* ---- Calendrier ---- */
@@ -343,12 +343,12 @@
     } }] : []));
   }
   function exportDialog() {
-    var rows = state.tours.map(function (t, i) { return '<label class="chk"><input type="checkbox" data-ex="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches)</small></label>'; }).join('');
+    var rows = state.tours.map(function (t, i) { return '<label class="chk"><input type="checkbox" data-ex="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' options)</small></label>'; }).join('');
     dialog('Exporter des roues', '<div class="sec-t">Roues à exporter</div>' + (rows || '<p class="note">Aucune roue.</p>') +
       '<div class="sec-t">Contenu</div><label class="chk"><input type="radio" name="exm" value="full" checked> Complet : avec historique et résultats</label>' +
       '<label class="chk"><input type="radio" name="exm" value="model"> Modèle : sans historique ni résultats</label>' +
       '<label class="chk"><input type="checkbox" id="ex-anon"> Anonymiser les prénoms (Personne 1, 2...)</label>' +
-      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de roues et de tâches restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune roue cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
+      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de roues et de options restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune roue cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
       { label: 'Copier', keep: true, fn: function () { copyText(document.getElementById('io').value); } },
       { label: 'Partager', keep: true, fn: function () { shareText(document.getElementById('io').value); } }]);
@@ -374,7 +374,7 @@
   function importList(d) {
     var rows = d.tours.map(function (t, i) {
       var n = Object.keys(t.opened || {}).length;
-      return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches, ' + n + ' tour(s) joué(s))</small></label>';
+      return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' options, ' + n + ' tour(s) joué(s))</small></label>';
     }).join('');
     dialog('Roues trouvées', (d.model ? '<p class="note" style="margin:0 0 6px">Version modèle : sans historique.</p>' : '') + rows + '<p class="note" style="margin:8px 0 0">Elles sont ajoutées à vos roues. Rien n\'est effacé, et une copie de sécurité est faite avant.</p>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: importDialog },
@@ -405,24 +405,24 @@
     else if (a === 'io') ioDialog();
     else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
     else if (a === 'edit') go('edit', view.id);
-    else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des tâches'); return; } go('cal', view.id); }
+    else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des options'); return; } go('cal', view.id); }
     else if (a === 'theme') { t.theme = i; t.tasks.forEach(function (k) { delete k.color; }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'icon') { t.icon = el.getAttribute('data-n'); save(); renderEdit(); }
     else if (a === 'addp') { t.people.push({ id: uid(), name: 'Personne ' + (t.people.length + 1) }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'sugg') { t.people.push({ id: uid(), name: el.getAttribute('data-n') }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'forget') { var nn = el.getAttribute('data-n'); state.known = state.known.filter(function (x) { return x !== nn; }); save(); renderEdit(); }
     else if (a === 'delp') { if (t.people.length > 1) { t.people.splice(i, 1); t.plan = null; save(); renderEdit(); } else toast('Il faut au moins une personne'); }
-    else if (a === 'addk') { t.tasks.push({ name: 'Tâche ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
-    else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette tâche ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une tâche'); }
+    else if (a === 'addk') { t.tasks.push({ name: 'Option ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
+    else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette option ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une option'); }
     else if (a === 'ikon') {
-      dialog('Icône de la tâche', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
+      dialog('Icône de la option', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
       $dlg.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { t.tasks[i].icon = b.getAttribute('data-pick'); save(); closeDlg(); renderEdit(); }; });
     }
     else if (a === 'deltour') confirmBox('Supprimer cette roue et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
     else if (a === 'case') {
       var next = Object.keys(t.opened).length;
       if (t.opened[i]) { view = { name: 'wheel', id: t.id, n: i }; render(); }
-      else if (i === next) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des tâches'); return; } drawNext(t); view = { name: 'wheel', id: t.id, n: i, anim: 'open' }; render(); }
+      else if (i === next) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des options'); return; } drawNext(t); view = { name: 'wheel', id: t.id, n: i, anim: 'open' }; render(); }
       else toast('Ouvrez d\'abord la case ' + (next + 1));
     }
     else if (a === 'abs') { var r = t.opened[view.n], p = el.getAttribute('data-p'), k = r.absent.indexOf(p); if (k >= 0) r.absent.splice(k, 1); else r.absent.push(p); redraw(t, r); save(); view.anim = 'respin'; renderWheel(); }
