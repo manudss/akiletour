@@ -20,9 +20,12 @@ async function cdp() {
   }
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
-  let list = [];
-  for (let i = 0; i < 15 && !list.length; i++) { try { list = await (await fetch('http://127.0.0.1:9222/json')).json(); } catch (e) { await sleep(1); } }
-  const page = list.find(x => x.type === 'page' && /index\.html/.test(x.url)) || list[0];
+  let page = null;
+  for (let i = 0; i < 30 && !page; i++) {
+    try { const list = await (await fetch('http://127.0.0.1:9222/json')).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
+    if (!page) await sleep(1);
+  }
+  if (!page) { console.error('ECHEC: page de la WebView introuvable (aucune page index.html pilotable après 30 s)'); process.exit(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const wait = {};
@@ -115,7 +118,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   sh('adb uninstall app.akiletour'); sh(`adb install -r ${d1}`); ok(true, 'installation de la version de test v1 (déboguable)');
   await start(); c = await cdp();
   if (!dataset) dataset = await createDataset();
-  else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), localStorage.setItem('${KEY}.ts', String(Date.now() + 60000)), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
+  else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), localStorage.setItem('${KEY}.ts', String(Date.now())), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
   await clickSel('.card[data-act=open]'); await sleep(1);          // une écriture par l'appli elle-même
   const afterLoad = await c.ev(`localStorage.getItem('${KEY}')`);
   compare(dataset, afterLoad, 'chargement du jeu 0.1.5 par le code actuel');
