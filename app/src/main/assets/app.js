@@ -110,7 +110,7 @@
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
-    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 24)); save(); };
+    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); save(); };
     var md = document.getElementById('f-mode'); md.onchange = function () { t.mode = md.value; t.plan = null; save(); };
     $app.querySelectorAll('[data-p]').forEach(function (el) {
       el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); };
