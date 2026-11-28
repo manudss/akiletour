@@ -92,17 +92,24 @@ public class MainActivity extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 30) getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         setContentView(root);
+        /* Android 13+ : le geste retour passe par ce rappel (onBackPressed n'est plus appelé avec la cible 36). */
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                new android.window.OnBackInvokedCallback() { public void onBackInvoked() { goBack(); } });
+        }
         web.loadUrl("file:///android_asset/index.html");
     }
 
-    @Override
-    public void onBackPressed() {
+    private void goBack() {
         web.evaluateJavascript("window.__back ? window.__back() : false", new ValueCallback<String>() {
             public void onReceiveValue(String v) {
                 if (!"true".equals(v)) finish();
             }
         });
     }
+
+    @Override
+    public void onBackPressed() { goBack(); }
 
     @Override
     protected void onPause() { super.onPause(); web.onPause(); }
