@@ -70,3 +70,18 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 .stepper{display:flex;gap:8px;align-items:center}
 .stepper input{text-align:center;flex:1;min-width:0}
 .stepper button{width:48px;min-width:48px;height:48px;font-size:26px;line-height:1;padding:0;flex:none}
+
+.tiles{display:flex;gap:8px;margin:12px 16px 6px}.tile{flex:1;background:#fff;border-radius:16px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:24px;color:var(--d)}.tile span{font-size:12px;color:#555}
+.frise{display:flex;flex-wrap:wrap;gap:4px;margin:8px 16px}.frise i{width:14px;height:14px;border-radius:50%;background:#e6e0d0}.frise i.ouvert{background:#fff;border:2px solid var(--c);box-sizing:border-box}
+.card2{background:#fff;border-radius:16px;margin:6px 16px;padding:12px}
+.donutbox{display:flex;align-items:center;gap:14px}.donutbox svg{flex:none}
+.leg{list-style:none;margin:0;padding:0;flex:1;font-size:14px}.leg li{display:flex;align-items:center;gap:6px;margin:3px 0}.leg b{margin-left:auto}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+.pbar{margin:8px 0}.pn{display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:3px}.pn small{font-weight:400;color:#555}
+.bar{display:flex;gap:2px;height:26px;background:#f4efe2;border-radius:8px;overflow:hidden}.bar span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;min-width:20px;text-shadow:0 1px 1px rgba(0,0,0,.25)}.bar em{font-size:12px;color:#888;padding:5px 8px}
+.leg2{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;color:#444}.leg2>span{display:flex;align-items:center;gap:4px}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:6px 16px}
+.badge{background:#fff;border-radius:16px;padding:10px;text-align:center;opacity:.75}.badge b{display:block;font-size:14px;color:#777}.badge small{display:block;font-size:12px;color:#777;margin-top:2px}
+.badge .bi{display:inline-flex;width:44px;height:44px;border-radius:50%;background:#e6e0d0;align-items:center;justify-content:center;margin-bottom:4px}
+.badge.on{opacity:1;box-shadow:0 2px 0 #ffb300}.badge.on b{color:var(--d)}.badge.on small{color:#444}.badge.on .bi{background:var(--c)}

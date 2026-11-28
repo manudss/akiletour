@@ -88,12 +88,13 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await new Promise(r => setTimeout(r, 4500));
   await click('[data-act=valid]');
   await p.waitForSelector('.grid');
-  await click('[data-act=hist]'); await p.waitForSelector('table'); await shot('09-historique');
-  assert.strictEqual((await p.$$('table tr')).length, 6);
-  const absentCol = await p.$$eval('table tr:nth-child(2) td:last-child', x => x[0].textContent); assert.strictEqual(absentCol, '1', 'absence comptée une fois');
+  await click('[data-act=hist]'); await p.waitForSelector('.tiles'); await shot('09-historique');
+  assert.strictEqual((await p.$$('.pbar')).length, 5, 'une barre par personne');
+  assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'historique sans débordement horizontal');
+  const absentCol = await p.$eval('.pbar .pn', x => x.textContent); assert.ok(/1 absence\b/.test(absentCol), 'absence comptée une fois : ' + absentCol);
   // annuler le dernier tour
   await click('[data-act=undo]'); await click('[data-dlg="1"]');
-  await p.waitForSelector('table');
+  await p.waitForSelector('.tiles');
   assert.strictEqual((await p.$$('.list li')).length, 1);
   // export
   await click('[data-act=cal]'); await p.waitForSelector('.grid');

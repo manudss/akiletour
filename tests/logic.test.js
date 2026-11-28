@@ -269,3 +269,18 @@ test('import : ajoute sans effacer, identifiants et noms en collision réglés, 
   assert.strictEqual(st.tours[0].history.length, 1);
   assert.deepStrictEqual(st.known, ['Zélie']);
 });
+
+test('paliers : avancement, équilibre, présence (aucun palier sans les tours qui le justifient)', () => {
+  const ids = ['a', 'b', 'c'];
+  const mk = (n, abs) => ({ n, absent: abs || [], names: {}, ts: 0, assign: { a: [{ type: 'task', task: n % 3 }], b: [{ type: 'task', task: (n + 1) % 3 }], c: [{ type: 'task', task: (n + 2) % 3 }] } });
+  let b = L.badges([], ids, 3, 30); assert.ok(b.collective.every(x => !x.ok) && b.persons.every(x => x.who.length === 0), 'rien de débloqué à vide');
+  const h = Array.from({ length: 5 }, (_, i) => mk(i));
+  b = L.badges(h, ids, 3, 30); const ok = id => b.collective.find(x => x.id === id).ok;
+  assert.ok(ok('first') && ok('five') && !ok('ten') && !ok('half') && ok('fair') && ok('together'));
+  assert.deepStrictEqual(b.persons.find(x => x.id === 'loyal').who.sort(), ['a', 'b', 'c']);
+  assert.deepStrictEqual(b.persons.find(x => x.id === 'allround').who.length, 3, 'chacun a fait chaque option sur 5 tours de rotation');
+  const withAbs = h.slice(); withAbs[2] = mk(2, ['a']);
+  b = L.badges(withAbs, ids, 3, 30); assert.ok(!b.collective.find(x => x.id === 'together').ok, 'une absence annule « Tous présents »');
+  assert.strictEqual(L.streak(withAbs, 'a'), 2, 'série de présence coupée par l\'absence');
+  assert.ok(L.badges(Array.from({ length: 30 }, (_, i) => mk(i)), ids, 3, 30).collective.find(x => x.id === 'full').ok);
+});

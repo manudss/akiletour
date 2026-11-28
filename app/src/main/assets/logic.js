@@ -147,6 +147,40 @@
     return bal;
   }
 
+
+  /* Plus longue série de tours consécutifs où la personne était présente (dans la roue, non absente). */
+  function streak(history, id) {
+    var best = 0, cur = 0;
+    history.forEach(function (h) {
+      var here = h.assign && h.assign[id] && (h.absent || []).indexOf(id) < 0;
+      if (here) { cur++; if (cur > best) best = cur; } else cur = 0;
+    });
+    return best;
+  }
+
+  /* Paliers à débloquer. Rien de punitif : on récompense l'avancée, la présence et l'équilibre.
+     Collectifs : ok, cur / goal. Par personne : who (liste d'identifiants). */
+  function badges(history, ids, nTasks, cases) {
+    var n = history.length, st = stats(history, ids.map(function (id) { return { id: id }; }), new Array(nTasks).fill(0));
+    var bal = balance(history, ids, nTasks), maxGap = 0;
+    ids.forEach(function (id) { bal[id].forEach(function (v) { if (Math.abs(v) > maxGap) maxGap = Math.abs(v); }); });
+    var anyAbs = history.some(function (h) { return (h.absent || []).length > 0; });
+    var all = [
+      { id: 'first', label: 'Premier tour', desc: 'Valider un premier tour', ok: n >= 1, cur: Math.min(n, 1), goal: 1 },
+      { id: 'five', label: 'Cinq tours', desc: 'Valider 5 tours', ok: n >= 5, cur: Math.min(n, 5), goal: 5 },
+      { id: 'ten', label: 'Dix tours', desc: 'Valider 10 tours', ok: n >= 10, cur: Math.min(n, 10), goal: 10 },
+      { id: 'half', label: 'Mi-parcours', desc: 'Valider la moitié des cases', ok: cases > 0 && n >= Math.ceil(cases / 2), cur: Math.min(n, Math.ceil(cases / 2)), goal: Math.ceil(cases / 2) },
+      { id: 'full', label: 'Roue terminée', desc: 'Valider toutes les cases', ok: cases > 0 && n >= cases, cur: Math.min(n, cases), goal: cases },
+      { id: 'fair', label: 'Équipe équilibrée', desc: 'Au moins 3 tours et personne à plus d\'1 part d\'écart avec sa part attendue', ok: n >= 3 && maxGap <= 1 + 1e-9, cur: 0, goal: 0 },
+      { id: 'together', label: 'Tous présents', desc: 'Valider 5 tours sans aucun absent', ok: n >= 5 && !anyAbs, cur: anyAbs ? 0 : Math.min(n, 5), goal: 5 }
+    ];
+    var persons = [
+      { id: 'allround', label: 'Touche-à-tout', desc: 'A fait chaque option au moins une fois', who: nTasks >= 2 ? ids.filter(function (id) { return st[id].tasks.every(function (x) { return x > 0; }); }) : [] },
+      { id: 'loyal', label: 'Fidèle au poste', desc: 'Présent à 5 tours de suite', who: ids.filter(function (id) { return streak(history, id) >= 5; }) }
+    ];
+    return { collective: all, persons: persons };
+  }
+
   /* Choix du décalage pour un tour avec absents : on garde l'ordre des présents (mode ordre ou hasard inchangé)
      et on ne choisit que parmi ses rotations. Coût d'une rotation = somme des soldes (personne, tâche) attribués :
      on donne chaque tâche à ceux qui l'ont le moins faite par rapport à leurs occasions réelles.
@@ -221,7 +255,7 @@
 
   var api = {
     rngFrom: rngFrom, shuffle: shuffle, randInt: randInt, buildSlots: buildSlots, assign: assign,
-    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, buildExport: buildExport, parseImport: parseImport, mergeImport: mergeImport, balance: balance, bestShift: bestShift
+    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, buildExport: buildExport, parseImport: parseImport, mergeImport: mergeImport, balance: balance, bestShift: bestShift, badges: badges, streak: streak
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AkLogic = api;
 })(typeof window !== 'undefined' ? window : this);

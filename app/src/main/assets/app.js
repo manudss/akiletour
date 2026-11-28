@@ -309,13 +309,57 @@
   }
 
   /* ---- Historique ---- */
+  /* Donut SVG : parts par option (couleurs des options). */
+  function donut(vals, cols, size) {
+    var tot = vals.reduce(function (x, y) { return x + y; }, 0), r = 40, c = 2 * Math.PI * r, off = 0, o = '';
+    if (!tot) return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#e6e0d0" stroke-width="16"/></svg>';
+    vals.forEach(function (v, i) {
+      if (!v) return; var len = c * v / tot;
+      o += '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + cols[i] + '" stroke-width="16" stroke-dasharray="' + len.toFixed(2) + ' ' + (c - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 50 50)"/>';
+      off += len;
+    });
+    return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" role="img" aria-label="Répartition des options">' + o + '<text x="50" y="55" text-anchor="middle" font-size="18" font-weight="700" fill="#004d52">' + tot + '</text></svg>';
+  }
   function renderHist() {
-    var t = tour(), th = theme(t), st = L.stats(t.history, t.people, t.tasks);
+    var t = tour(), th = theme(t), st = L.stats(t.history, t.people, t.tasks), n = t.history.length;
+    var ids = t.people.map(function (p) { return p.id; }), cols = t.tasks.map(function (k) { return k.color || '#888'; });
+    var perTask = t.tasks.map(function (k, i) { return t.people.reduce(function (x, p) { return x + st[p.id].tasks[i]; }, 0); });
+    var rests = t.people.reduce(function (x, p) { return x + st[p.id].rests; }, 0), abs = t.people.reduce(function (x, p) { return x + st[p.id].absent; }, 0);
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour">‹</button><h1>Historique</h1></div>';
-    h += '<div class="sec-t">Compteurs</div><div style="overflow-x:auto"><table><tr><th>Personne</th>' + t.tasks.map(function (k) { return '<th>' + esc(k.name) + '</th>'; }).join('') + '<th>Repos</th><th>Absent</th></tr>' +
-      t.people.map(function (p) { var s = st[p.id]; return '<tr><td>' + esc(p.name) + '</td>' + s.tasks.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '<td>' + s.rests + '</td><td>' + s.absent + '</td></tr>'; }).join('') + '</table></div>';
+    /* Chiffres clés + avancement */
+    var pct = t.cases ? Math.round(100 * n / t.cases) : 0;
+    h += '<div class="tiles"><div class="tile"><b>' + n + '</b><span>tour' + (n > 1 ? 's' : '') + ' validé' + (n > 1 ? 's' : '') + '</span></div>' +
+      '<div class="tile"><b>' + pct + ' %</b><span>de la roue (' + n + '/' + t.cases + ')</span></div>' +
+      '<div class="tile"><b>' + abs + '</b><span>absence' + (abs > 1 ? 's' : '') + ' notée' + (abs > 1 ? 's' : '') + '</span></div></div>';
+    h += '<div class="frise" aria-label="Avancement des cases">' + Array.apply(null, Array(t.cases)).map(function (_, i) {
+      return '<i class="' + (i < n ? 'fait' : (t.opened[i] ? 'ouvert' : '')) + '" style="' + (i < n ? 'background:' + th[1] : '') + '"></i>';
+    }).join('') + '</div>';
+    if (!n) h += '<p class="note">Rien pour l\'instant : validez un premier tour pour voir apparaître les graphiques et les paliers.</p>';
+    /* Répartition */
+    if (n) {
+      h += '<div class="sec-t">Répartition des options</div><div class="card2 donutbox">' + donut(perTask, cols, 130) + '<ul class="leg">' + t.tasks.map(function (k, i) {
+        return '<li><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + ' <b>' + perTask[i] + '</b></li>';
+      }).join('') + (rests ? '<li><span class="dot" style="background:#e6e0d0"></span>Repos <b>' + rests + '</b></li>' : '') + '</ul></div>';
+      /* Par personne : barres empilées aux couleurs des options */
+      var mx = 1; t.people.forEach(function (p) { var tot = st[p.id].tasks.reduce(function (x, y) { return x + y; }, 0) + st[p.id].rests; if (tot > mx) mx = tot; });
+      h += '<div class="sec-t">Qui a fait quoi</div><div class="card2">' + t.people.map(function (p) {
+        var s = st[p.id], bars = s.tasks.map(function (x, i) { return x ? '<span style="width:' + (100 * x / mx).toFixed(1) + '%;background:' + cols[i] + '" title="' + esc(t.tasks[i].name) + ' : ' + x + '">' + x + '</span>' : ''; }).join('') +
+          (s.rests ? '<span style="width:' + (100 * s.rests / mx).toFixed(1) + '%;background:#e6e0d0;color:#555" title="Repos : ' + s.rests + '">' + s.rests + '</span>' : '');
+        return '<div class="pbar"><div class="pn"><span class="dot" style="background:' + (p.color || '#ccc') + '"></span>' + esc(p.name) + (s.absent ? ' <small>· ' + s.absent + ' absence' + (s.absent > 1 ? 's' : '') + '</small>' : '') + '</div><div class="bar">' + (bars || '<em>pas encore</em>') + '</div></div>';
+      }).join('') + '<div class="leg2">' + t.tasks.map(function (k, i) { return '<span><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + '</span>'; }).join('') + '</div></div>';
+    }
+    /* Paliers */
+    var bd = L.badges(t.history, ids, t.tasks.length, t.cases), names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });
+    var got = bd.collective.filter(function (b) { return b.ok; }).length + bd.persons.filter(function (b) { return b.who.length; }).length, tot = bd.collective.length + bd.persons.length;
+    h += '<div class="sec-t">Paliers (' + got + '/' + tot + ')</div><div class="badges">' + bd.collective.map(function (b) {
+      return '<div class="badge' + (b.ok ? ' on' : '') + '"><span class="bi">' + ic(b.id === 'fair' ? 'Roue' : b.id === 'together' ? 'Groupe' : b.id === 'full' ? 'Couronne' : b.id === 'half' ? 'Calendrier' : 'Étoile', 26, b.ok ? '#fff' : '#9a9a9a') + '</span><b>' + esc(b.label) + '</b><small>' + (b.ok ? 'Débloqué' : esc(b.desc) + (b.goal > 1 ? ' (' + b.cur + '/' + b.goal + ')' : '')) + '</small></div>';
+    }).join('') + bd.persons.map(function (b) {
+      var on = b.who.length > 0;
+      return '<div class="badge' + (on ? ' on' : '') + '"><span class="bi">' + ic(b.id === 'loyal' ? 'Cadeau' : 'Personne', 26, on ? '#fff' : '#9a9a9a') + '</span><b>' + esc(b.label) + '</b><small>' + (on ? b.who.map(function (id) { return esc(names[id] || '?'); }).join(', ') : esc(b.desc)) + '</small></div>';
+    }).join('') + '</div>';
+    /* Détail des tours */
     h += '<div class="sec-t">Tours validés</div>';
-    if (!t.history.length) h += '<p class="note">Rien pour l\'instant.</p>';
+    if (!n) h += '<p class="note">Rien pour l\'instant.</p>';
     h += '<ul class="list">' + t.history.slice().reverse().map(function (r) {
       var parts = Object.keys(r.assign).map(function (pid) {
         var nm = r.names[pid] || '?';
@@ -323,7 +367,7 @@
       });
       return '<li><span class="who"><b>Case ' + (r.n + 1) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
     }).join('') + '</ul>';
-    if (t.history.length && t.history[t.history.length - 1].n === Object.keys(t.opened).length - 1) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
+    if (n && t.history[n - 1].n === Object.keys(t.opened).length - 1) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
     $app.innerHTML = h;
   }
 
