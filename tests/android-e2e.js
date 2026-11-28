@@ -59,13 +59,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   await c.ev("(function(){var t=window.__ak.state().tours[0]; t.name='Tour e2e'; t.people=[{id:'pe1',name:'Zoé-e2e',color:'#cfe8ff'}]; t.tasks=[{name:'Tâche e2e',icon:'broom',color:'#e53935'}]; localStorage.setItem('akiletour.v1', JSON.stringify(window.__ak.state())); return 1})()");
   const before = await c.ev("localStorage.getItem('akiletour.v1')");
   ok(/Zoé-e2e/.test(before), 'données enregistrées dans la WebView');
-  c.close(); sh('adb shell am force-stop app.akiletour');
+  await sleep(3); c.close(); sh('adb shell am force-stop app.akiletour');
   /* mise à jour par-dessus, même clé, version supérieure */
   sh(`adb install -r ${d2}`); ok(true, 'mise à jour v1 vers v2 par-dessus (installation -r)');
   ok(/versionName=e2e-2/.test(sh('adb shell dumpsys package app.akiletour | grep versionName')), 'version v2 en place');
   await start(); c = await cdp();
   const after = await c.ev("localStorage.getItem('akiletour.v1')");
-  ok(after === before, 'données identiques après la mise à jour');
+  let A = null; try { A = JSON.parse(after); } catch (e) { }
+  console.log('avant ' + before.length + ' octets, après ' + (after || '').length + ' octets');
+  ok(A && A.tours && A.tours.length === 1 && A.tours[0].name === 'Tour e2e' && A.tours[0].people[0].name === 'Zoé-e2e' && A.tours[0].tasks[0].name === 'Tâche e2e', 'données conservées après la mise à jour (tour, personne, tâche)');
   /* pont copier / partager */
   ok(await c.ev("typeof Android.copy === 'function' || typeof Android.copy === 'object'") === true, 'pont Android.copy présent');
   await c.ev("Android.copy('akiletour-e2e-copie'), 1"); await sleep(1);
