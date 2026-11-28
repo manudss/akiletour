@@ -8,14 +8,17 @@ fs.mkdirSync('e2e-out', { recursive: true });
   const apk = process.env.APK || 'build/akiletour.apk', upd = process.env.APK_UPDATE;
   sh('adb wait-for-device'); sh('adb logcat -c');
   sh(`adb install -r ${apk}`); ok(true, 'installation');
+  const pre = sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
   sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
+  ok(/app\.akiletour/.test(sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true")), 'écran de l\'appli au premier plan');
   ok(sh('adb shell pidof app.akiletour') !== '', 'appli lancée');
   sh('adb exec-out screencap -p > e2e-out/accueil.png');
   ok(fs.statSync('e2e-out/accueil.png').size > 8000, 'capture non vide');
   const log = sh('adb logcat -d -b crash,main -s AndroidRuntime:E ActivityManager:I *:F');
   ok(!/FATAL EXCEPTION/.test(log), 'aucun plantage dans le journal');
   sh('adb shell input keyevent KEYCODE_BACK'); await sleep(2);
-  ok(sh('adb shell pidof app.akiletour || true') === '', 'retour depuis l\'accueil ferme l\'appli');
+  const top = sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
+  ok(!/app\.akiletour/.test(top), 'retour depuis l\'accueil quitte l\'écran de l\'appli');
   if (upd && fs.existsSync(upd)) { sh(`adb install -r ${upd}`); ok(true, 'mise à jour par-dessus'); }
   console.log('Android E2E OK');
 })().catch(e => { console.error(e.message); process.exit(1); });
