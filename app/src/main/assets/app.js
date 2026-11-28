@@ -6,7 +6,9 @@
     ['Cuisine', '#fb8c00', '#fff3e0', 'Cuisine'], ['Maison propre', '#00acc1', '#e0f7fa', 'Balai'],
     ['Jeux et écrans', '#7e57c2', '#ede7f6', 'Manette'], ['Jardin', '#43a047', '#e8f5e9', 'Plante'],
     ['Fête', '#ec407a', '#fce4ec', 'Gâteau'], ['Océan', '#0277bd', '#e1f5fe', 'Piscine'],
-    ['Soirée et nuit', '#283593', '#c5cae9', 'Nuit'], ['Forain', '#f9a825', '#fff9c4', 'Roue']];
+    ['Soirée et nuit', '#283593', '#c5cae9', 'Nuit'], ['Forain', '#f9a825', '#fff9c4', 'Roue'],
+    ['Famille', '#ef6c6c', '#ffebee', 'Groupe'], ['Sport', '#00897b', '#e0f2f1', 'Sport'],
+    ['École', '#6d4c41', '#efebe9', 'Cartable'], ['Voyage', '#ab47bc', '#f3e5f5', 'Voiture']];
   var PAL = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60', '#6d4c41', '#00897b', '#7cb342', '#5c6bc0'];
   /* Une palette de couleurs vives pour les tâches par thème (même ordre que THEMES). */
   var TPAL = [
@@ -19,7 +21,11 @@
     ['#d81b60', '#8e24aa', '#fb8c00', '#00acc1', '#fdd835', '#5c6bc0', '#e53935', '#43a047', '#ec407a', '#ab47bc', '#ffa000', '#1e88e5'],
     ['#0277bd', '#00838f', '#26a69a', '#1565c0', '#ff7043', '#00acc1', '#0097a7', '#3949ab', '#4db6ac', '#ef6c00', '#039be5', '#5c6bc0'],
     ['#3949ab', '#7e57c2', '#ffb300', '#ad1457', '#00838f', '#5c6bc0', '#6a1b9a', '#f9a825', '#1565c0', '#c2185b', '#4527a0', '#ff8f00'],
-    ['#f9a825', '#e53935', '#1e88e5', '#43a047', '#8e24aa', '#fb8c00', '#d81b60', '#00acc1', '#5d4037', '#fdd835', '#3949ab', '#7cb342']];
+    ['#f9a825', '#e53935', '#1e88e5', '#43a047', '#8e24aa', '#fb8c00', '#d81b60', '#00acc1', '#5d4037', '#fdd835', '#3949ab', '#7cb342'],
+    ['#ef5350', '#ec407a', '#ff8a65', '#ffa726', '#66bb6a', '#26a69a', '#42a5f5', '#7e57c2', '#8d6e63', '#d4a017', '#5c6bc0', '#26c6da'],
+    ['#00897b', '#1e88e5', '#fb8c00', '#e53935', '#7cb342', '#3949ab', '#00acc1', '#f9a825', '#8e24aa', '#43a047', '#d81b60', '#455a64'],
+    ['#3949ab', '#e53935', '#fbc02d', '#43a047', '#8e24aa', '#fb8c00', '#00acc1', '#6d4c41', '#d81b60', '#1e88e5', '#7cb342', '#5e35b1'],
+    ['#ab47bc', '#00acc1', '#ff7043', '#43a047', '#1e88e5', '#fdd835', '#d81b60', '#00897b', '#5c6bc0', '#ef6c00', '#26a69a', '#c2185b']];
   var PASTEL = ['#ffcdd2', '#ffe0b2', '#fff59d', '#c8e6c9', '#b2ebf2', '#bbdefb', '#d1c4e9', '#f8bbd0', '#d7ccc8', '#b2dfdb', '#dcedc8', '#c5cae9'];
   var REST_COLOR = '#90a4ae';
   var state, view = { name: 'home' }, $app = document.getElementById('app'), $dlg = document.getElementById('dlg');
@@ -107,7 +113,7 @@
     var t = tour(), th = theme(t);
     var h = '<div class="top"><button data-act="back" aria-label="Retour">‹</button><h1>Réglages</h1></div>';
     h += '<div class="sec-t">Nom de la roue</div><div class="row"><input type="text" id="f-name" value="' + esc(t.name) + '" aria-label="Nom de la roue"></div>';
-    h += '<div class="sec-t">Thème (10 au choix)</div><div class="sw">' + THEMES.map(function (x, i) {
+    h += '<div class="sec-t">Thème (' + THEMES.length + ' au choix)</div><div class="sw">' + THEMES.map(function (x, i) {
       return '<button style="background:' + x[1] + '" data-act="theme" data-i="' + i + '" aria-pressed="' + (t.theme === i) + '" aria-label="Thème ' + esc(x[0]) + '"></button>';
     }).join('') + '</div>';
     h += '<div class="sec-t">Icône de la roue</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
