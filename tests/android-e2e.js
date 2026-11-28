@@ -41,8 +41,9 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   await start();
   ok(/app\.akiletour/.test(top()), 'écran de l\'appli au premier plan');
   ok(sh('adb shell pidof app.akiletour') !== '', 'appli lancée');
-  sh('adb exec-out screencap -p > e2e-out/accueil.png');
-  ok(fs.statSync('e2e-out/accueil.png').size > 8000, 'capture non vide');
+  let sz = 0;
+  for (let i = 0; i < 6 && sz <= 8000; i++) { sh('adb exec-out screencap -p > e2e-out/accueil.png'); sz = fs.statSync('e2e-out/accueil.png').size; if (sz <= 8000) await sleep(3); }
+  ok(sz > 8000, 'capture non vide (' + sz + ' octets)');
   ok(!/FATAL EXCEPTION/.test(sh('adb logcat -d -b crash,main -s AndroidRuntime:E ActivityManager:I *:F')), 'aucun plantage dans le journal');
   sh('adb shell input keyevent KEYCODE_BACK'); await sleep(2);
   ok(!/app\.akiletour/.test(top()), 'retour depuis l\'accueil quitte l\'écran de l\'appli');
