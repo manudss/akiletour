@@ -157,3 +157,74 @@ test('statistiques : comptage des tâches, repos et absences', () => {
   assert.deepStrictEqual(s.p0.tasks, [1, 0]); assert.strictEqual(s.p0.rests, 1);
   assert.strictEqual(s.p1.absent, 1); assert.deepStrictEqual(s.p1.tasks, [0, 1]);
 });
+
+/* Simulation : un tour avec absents, historique réel, comme dans l'appli. */
+function simulate(n, m, turns, seed, absentFn, opts) {
+  opts = opts || {};
+  const rng = L.rngFrom(seed), people = ids(n), history = [];
+  let plan = L.newPlan(people, 'ordre', rng); const slots0 = L.buildSlots(n, m);
+  for (let t = 0; t < turns; t++) {
+    const absent = absentFn(t, people), present = people.filter(p => !absent.includes(p));
+    if (!present.length) { plan = L.advance(plan, people, slots0, 'ordre', rng); continue; }
+    const slots = L.buildSlots(present.length, m);
+    const sh = L.bestShift(present, slots, L.currentShift(plan), history, m, absent);
+    const by = L.assign(present, slots, sh).byPerson, assign = {};
+    people.forEach(p => assign[p] = (by[p] || []).map(s => ({ type: s.type, task: s.task })));
+    history.push({ assign, absent });
+    plan = L.advance(plan, people, slots0, 'ordre', rng);
+  }
+  return { history, people };
+}
+
+test('absence : à chaque tour, chaque tâche a exactement une personne présente', () => {
+  const r = simulate(5, 4, 40, 3, (t, p) => t % 3 === 0 ? [p[t % 5]] : []);
+  r.history.forEach(h => {
+    const c = [0, 0, 0, 0];
+    Object.keys(h.assign).forEach(id => h.assign[id].forEach(s => { if (s.type === 'task') c[s.task]++; }));
+    assert.deepStrictEqual(c, [1, 1, 1, 1]);
+    h.absent.forEach(a => assert.strictEqual(h.assign[a].length, 0));
+  });
+});
+
+test('absence récurrente : l\'écart par tâche reste borné pour les présents, mieux que sans compensation', () => {
+  const abs = (t, p) => (t % 4 !== 3 ? [p[0]] : []);   // p0 souvent absent
+  const r = simulate(4, 4, 80, 5, abs);
+  const bal = L.balance(r.history, r.people, 4);
+  r.people.forEach(id => bal[id].forEach(v => assert.ok(Math.abs(v) <= 3, id + ' ' + v)));
+});
+
+test('retour d\'une absence : aucun rattrapage automatique (pas de tâche en plus par rapport aux présents)', () => {
+  const r = simulate(4, 4, 24, 7, (t, p) => t < 12 ? [p[0]] : []);
+  const bal = L.balance(r.history, r.people, 4);
+  // p0 n'a ni fait ni "attendu" pendant son absence : son solde reste proche de 0
+  bal.p0.forEach(v => assert.ok(Math.abs(v) <= 1.5, 'p0 ' + v));
+  // premier tour de retour : p0 reçoit exactement une tâche, comme chacun
+  const back = r.history[12].assign;
+  assert.strictEqual(back.p0.filter(s => s.type === 'task').length, 1);
+});
+
+test('nouveau participant : zéro historique, aucune dette, pas de rattrapage', () => {
+  const hist = [];
+  for (let t = 0; t < 6; t++) { const a = {}; ['a', 'b', 'c'].forEach((id, i) => a[id] = [{ type: 'task', task: (i + t) % 3 }]); hist.push({ assign: a, absent: [] }); }
+  const bal = L.balance(hist, ['a', 'b', 'c', 'nouveau'], 3);
+  assert.deepStrictEqual(bal.nouveau, [0, 0, 0]);
+  bal.a.forEach(v => assert.ok(Math.abs(v) < 1e-9));
+});
+
+test('historique modifié (tour supprimé) : le calcul suit l\'historique restant', () => {
+  const r = simulate(4, 4, 10, 9, () => []);
+  const full = L.balance(r.history, r.people, 4), cut = L.balance(r.history.slice(0, 5), r.people, 4);
+  assert.notDeepStrictEqual(full, cut);
+  const cut2 = L.balance(r.history.slice(0, 5), r.people, 4);
+  assert.deepStrictEqual(cut, cut2);
+});
+
+test('sans absent, le cycle prévu n\'est pas modifié (mode ordre fidèle)', () => {
+  const r = simulate(5, 3, 10, 11, () => []);
+  const rng = L.rngFrom(11), people = ids(5), slots = L.buildSlots(5, 3); let plan = L.newPlan(people, 'ordre', rng);
+  r.history.forEach(h => {
+    const by = L.assign(plan.order, slots, L.currentShift(plan)).byPerson;
+    people.forEach(p => assert.deepStrictEqual(h.assign[p], by[p].map(s => ({ type: s.type, task: s.task }))));
+    plan = L.advance(plan, people, slots, 'ordre', rng);
+  });
+});

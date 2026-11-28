@@ -151,7 +151,7 @@
     res.assign = {}; res.order.forEach(function (id) { res.assign[id] = []; });
     res.slots = []; res.slotPerson = [];
     if (!present.length || !t.tasks.length) return;
-    var slots = L.buildSlots(present.length, t.tasks.length), by = L.assign(present, slots, res.shift).byPerson;
+    var slots = L.buildSlots(present.length, t.tasks.length), shift = L.bestShift(present, slots, res.shift, t.history, t.tasks.length, res.absent), by = L.assign(present, slots, shift).byPerson;
     res.slots = slots.map(function (s) { return { type: s.type, task: s.task }; });
     slots.forEach(function (s, i) { for (var pid in by) if (by[pid].indexOf(s) >= 0) res.slotPerson[i] = pid; });
     for (var pid in by) res.assign[pid] = by[pid].map(function (s) { return { type: s.type, task: s.task }; });

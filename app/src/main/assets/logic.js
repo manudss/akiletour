@@ -126,9 +126,49 @@
     return res;
   }
 
+
+  /* Équilibre par personne et par tâche, conditionné à la présence réelle.
+     Pour chaque tour validé où la personne était présente (dans la roue, non absente), on lui "attribue" la part
+     attendue 1/(nombre de présents) de chaque tâche. Solde = fait - attendu. Une personne absente ou pas encore
+     arrivée n'accumule ni attendu ni fait : revenir d'une absence ne donne aucun rattrapage automatique. */
+  function balance(history, people, nTasks) {
+    var bal = {};
+    people.forEach(function (id) { bal[id] = []; for (var k = 0; k < nTasks; k++) bal[id].push(0); });
+    history.forEach(function (h) {
+      var ids = Object.keys(h.assign || {}), abs = h.absent || [];
+      var present = ids.filter(function (id) { return abs.indexOf(id) < 0; });
+      if (!present.length) return;
+      present.forEach(function (id) {
+        if (!bal[id]) return;
+        for (var k = 0; k < nTasks; k++) bal[id][k] -= 1 / present.length;
+        (h.assign[id] || []).forEach(function (sl) { if (sl.type === 'task' && sl.task < nTasks) bal[id][sl.task] += 1; });
+      });
+    });
+    return bal;
+  }
+
+  /* Choix du décalage pour un tour avec absents : on garde l'ordre des présents (mode ordre ou hasard inchangé)
+     et on ne choisit que parmi ses rotations. Coût d'une rotation = somme des soldes (personne, tâche) attribués :
+     on donne chaque tâche à ceux qui l'ont le moins faite par rapport à leurs occasions réelles.
+     Égalité : la rotation la plus proche du décalage prévu par le cycle. */
+  function bestShift(present, slots, plannedShift, history, nTasks, absentNow) {
+    var n = present.length;
+    if (n < 2) return plannedShift;
+    // sans aucune absence passée ni présente, le cycle prévu s'applique tel quel
+    if (!(absentNow && absentNow.length) && !history.some(function (h) { return h.absent && h.absent.length; })) return plannedShift;
+    var bal = balance(history, present, nTasks), best = null, planned = ((plannedShift % n) + n) % n;
+    for (var s = 0; s < n; s++) {
+      var by = assign(present, slots, s).byPerson, cost = 0;
+      present.forEach(function (id) { by[id].forEach(function (sl) { if (sl.type === 'task') cost += bal[id][sl.task]; }); });
+      var dist = Math.min((s - planned + n) % n, (planned - s + n) % n);
+      if (best === null || cost < best.cost - 1e-9 || (Math.abs(cost - best.cost) <= 1e-9 && dist < best.dist)) best = { s: s, cost: cost, dist: dist };
+    }
+    return best.s;
+  }
+
   var api = {
     rngFrom: rngFrom, shuffle: shuffle, randInt: randInt, buildSlots: buildSlots, assign: assign,
-    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats
+    newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, balance: balance, bestShift: bestShift
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AkLogic = api;
 })(typeof window !== 'undefined' ? window : this);
