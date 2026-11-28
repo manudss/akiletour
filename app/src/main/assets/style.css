@@ -66,3 +66,7 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 .list.stag>li{opacity:0;transform:translateY(10px)}
 .list.stag>li.in{opacity:1;transform:none;transition:opacity .22s ease-out,transform .22s ease-out}
 @media (prefers-reduced-motion:reduce){.list.stag>li.in{transition:none}}
+
+.stepper{display:flex;gap:8px;align-items:center}
+.stepper input{text-align:center;flex:1;min-width:0}
+.stepper button{width:48px;min-width:48px;height:48px;font-size:26px;line-height:1;padding:0;flex:none}

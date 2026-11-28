@@ -98,7 +98,7 @@
     h += '<div class="sec-t">Icône de la roue</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
       return '<button data-act="icon" data-n="' + esc(n) + '" aria-pressed="' + (t.icon === n) + '" aria-label="' + esc(n) + '">' + ic(n, 26, '#004d52') + '</button>';
     }).join('') + '</div>';
-    h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row"><input type="number" id="f-cases" min="1" max="100" value="' + t.cases + '" aria-label="Nombre de cases"></div>';
+    h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row stepper"><button class="sec" id="f-cm" aria-label="Une case de moins">−</button><input type="number" id="f-cases" min="1" max="100" inputmode="numeric" value="' + t.cases + '" aria-label="Nombre de cases"><button class="sec" id="f-cp" aria-label="Une case de plus">+</button></div>';
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
     h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
       return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
@@ -110,7 +110,11 @@
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
-    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); save(); };
+    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); cs.value = t.cases; save(); };
+    /* Boutons − et + : une case de plus ou de moins, sans descendre sous le nombre de cases déjà ouvertes. */
+    var step = function (d) { var low = Math.max(1, Object.keys(t.opened).length); t.cases = Math.max(low, Math.min(100, (parseInt(cs.value, 10) || t.cases) + d)); cs.value = t.cases; save(); };
+    document.getElementById('f-cm').onclick = function () { step(-1); };
+    document.getElementById('f-cp').onclick = function () { step(1); };
     var md = document.getElementById('f-mode'); md.onchange = function () { t.mode = md.value; t.plan = null; save(); };
     $app.querySelectorAll('[data-p]').forEach(function (el) {
       el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); };
