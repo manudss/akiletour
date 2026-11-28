@@ -37,6 +37,31 @@ public class MainActivity extends Activity {
             }});
         }
 
+        /** Enregistre l'état tout de suite dans un fichier privé (écriture complète puis renommage). */
+        @JavascriptInterface
+        public synchronized boolean saveState(String json) {
+            try {
+                java.io.File dir = getFilesDir(), tmp = new java.io.File(dir, "state.json.tmp"), dst = new java.io.File(dir, "state.json");
+                java.io.FileOutputStream o = new java.io.FileOutputStream(tmp);
+                try { o.write(json.getBytes("UTF-8")); o.flush(); o.getFD().sync(); } finally { o.close(); }
+                return tmp.renameTo(dst);
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public synchronized String loadState() {
+            try {
+                java.io.File f = new java.io.File(getFilesDir(), "state.json");
+                if (!f.exists()) return "";
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                try {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                    return b.toString("UTF-8");
+                } finally { in.close(); }
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public void keepAwake(final boolean on) {
             runOnUiThread(new Runnable() {

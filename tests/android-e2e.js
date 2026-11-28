@@ -115,7 +115,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   sh('adb uninstall app.akiletour'); sh(`adb install -r ${d1}`); ok(true, 'installation de la version de test v1 (déboguable)');
   await start(); c = await cdp();
   if (!dataset) dataset = await createDataset();
-  else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
+  else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), localStorage.setItem('${KEY}.ts', String(Date.now() + 60000)), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
   await clickSel('.card[data-act=open]'); await sleep(1);          // une écriture par l'appli elle-même
   const afterLoad = await c.ev(`localStorage.getItem('${KEY}')`);
   compare(dataset, afterLoad, 'chargement du jeu 0.1.5 par le code actuel');

@@ -41,7 +41,17 @@
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + (color || '#fff') + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS['Roue']) + '</svg>';
   }
   function load() {
-    try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+    /* Double enregistrement : localStorage (WebView) et un fichier privé de l'appli écrit tout de suite par la coque Android.
+       La WebView peut garder une écriture en mémoire quelques secondes : si l'appli est arrêtée avant, le fichier a la version la plus récente.
+       Au démarrage on prend la copie la plus récente des deux (horodatage dans akiletour.v1.ts). */
+    try {
+      var raw = localStorage.getItem(KEY), lsTs = Number(localStorage.getItem(KEY + '.ts')) || 0;
+      if (window.Android && Android.loadState) {
+        var nat = null; try { nat = JSON.parse(Android.loadState() || 'null'); } catch (e) { nat = null; }
+        if (nat && typeof nat.state === 'string' && nat.ts > lsTs) { raw = nat.state; try { localStorage.setItem(KEY, raw); localStorage.setItem(KEY + '.ts', String(nat.ts)); } catch (e) { } }
+      }
+      state = JSON.parse(raw);
+    } catch (e) { state = null; }
     if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
     state.tours.forEach(ensureColors);
     if (!Array.isArray(state.known)) { state.known = []; state.tours.forEach(mergeKnown); }
@@ -67,7 +77,11 @@
       state.known.push(n); low.push(n.toLowerCase());
     });
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
+  function save() {
+    var raw = JSON.stringify(state), ts = Date.now();
+    try { localStorage.setItem(KEY, raw); localStorage.setItem(KEY + '.ts', String(ts)); } catch (e) { }
+    try { if (window.Android && Android.saveState) Android.saveState(JSON.stringify({ ts: ts, state: raw })); } catch (e) { }
+  }
   function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
   function newTour() {
