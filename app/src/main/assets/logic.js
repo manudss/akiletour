@@ -164,7 +164,8 @@
     var n = history.length, st = stats(history, ids.map(function (id) { return { id: id }; }), new Array(nTasks).fill(0));
     var bal = balance(history, ids, nTasks), maxGap = 0;
     ids.forEach(function (id) { bal[id].forEach(function (v) { if (Math.abs(v) > maxGap) maxGap = Math.abs(v); }); });
-    var anyAbs = history.some(function (h) { return (h.absent || []).length > 0; });
+    var runBest = 0, run = 0;
+    history.forEach(function (h) { if ((h.absent || []).length) run = 0; else { run++; if (run > runBest) runBest = run; } });
     var all = [
       { id: 'first', label: 'Premier tour', desc: 'Valider un premier tour', ok: n >= 1, cur: Math.min(n, 1), goal: 1 },
       { id: 'five', label: 'Cinq tours', desc: 'Valider 5 tours', ok: n >= 5, cur: Math.min(n, 5), goal: 5 },
@@ -172,7 +173,7 @@
       { id: 'half', label: 'Mi-parcours', desc: 'Valider la moitié des cases', ok: cases > 0 && n >= Math.ceil(cases / 2), cur: Math.min(n, Math.ceil(cases / 2)), goal: Math.ceil(cases / 2) },
       { id: 'full', label: 'Roue terminée', desc: 'Valider toutes les cases', ok: cases > 0 && n >= cases, cur: Math.min(n, cases), goal: cases },
       { id: 'fair', label: 'Équipe équilibrée', desc: 'Au moins 3 tours et personne à plus d\'1 part d\'écart avec sa part attendue', ok: n >= 3 && maxGap <= 1 + 1e-9, cur: 0, goal: 0 },
-      { id: 'together', label: 'Tous présents', desc: 'Valider 5 tours sans aucun absent', ok: n >= 5 && !anyAbs, cur: anyAbs ? 0 : Math.min(n, 5), goal: 5 }
+      { id: 'together', label: 'Tous présents', desc: 'Valider 5 tours de suite sans aucun absent', ok: runBest >= 5, cur: Math.min(runBest, 5), goal: 5 }
     ];
     var persons = [
       { id: 'allround', label: 'Touche-à-tout', desc: 'A fait chaque option au moins une fois', who: nTasks >= 2 ? ids.filter(function (id) { return st[id].tasks.every(function (x) { return x > 0; }); }) : [] },

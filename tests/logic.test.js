@@ -280,7 +280,12 @@ test('paliers : avancement, équilibre, présence (aucun palier sans les tours q
   assert.deepStrictEqual(b.persons.find(x => x.id === 'loyal').who.sort(), ['a', 'b', 'c']);
   assert.deepStrictEqual(b.persons.find(x => x.id === 'allround').who.length, 3, 'chacun a fait chaque option sur 5 tours de rotation');
   const withAbs = h.slice(); withAbs[2] = mk(2, ['a']);
-  b = L.badges(withAbs, ids, 3, 30); assert.ok(!b.collective.find(x => x.id === 'together').ok, 'une absence annule « Tous présents »');
+  b = L.badges(withAbs, ids, 3, 30); assert.ok(!b.collective.find(x => x.id === 'together').ok, 'une absence au milieu de 5 tours coupe la série : pas de « Tous présents »');
+  const long = Array.from({ length: 14 }, (_, i) => mk(i, i === 4 ? ['a'] : []));
+  b = L.badges(long, ids, 3, 30); const tg = b.collective.find(x => x.id === 'together');
+  assert.ok(tg.ok && tg.cur === 5, '5 tours de suite sans absent après l\'absence (tours 6 à 14) : débloqué');
+  const short = Array.from({ length: 9 }, (_, i) => mk(i, i === 4 ? ['a'] : []));
+  b = L.badges(short, ids, 3, 30); assert.ok(!b.collective.find(x => x.id === 'together').ok && b.collective.find(x => x.id === 'together').cur === 4, 'série la plus longue = 4 : compteur 4/5');
   assert.strictEqual(L.streak(withAbs, 'a'), 2, 'série de présence coupée par l\'absence');
   assert.ok(L.badges(Array.from({ length: 30 }, (_, i) => mk(i)), ids, 3, 30).collective.find(x => x.id === 'full').ok);
 });
