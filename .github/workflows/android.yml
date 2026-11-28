@@ -69,6 +69,8 @@ jobs:
         with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with: { name: akiletour-apk, path: build }
+      - uses: actions/download-artifact@v4
+        with: { name: akiletour-e2e, path: build-e2e }
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
