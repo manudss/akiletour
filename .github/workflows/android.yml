@@ -45,7 +45,7 @@ jobs:
           done
       - name: Build APK et AAB
         run: |
-          bash scripts/build-apk.sh
+          VERSION_CODE=200000 VERSION_NAME=ci bash scripts/build-apk.sh
           bash scripts/build-aab.sh
       - uses: actions/upload-artifact@v4
         with: { name: akiletour-e2e, path: build-e2e/ }
@@ -71,6 +71,10 @@ jobs:
         with: { name: akiletour-apk, path: build }
       - uses: actions/download-artifact@v4
         with: { name: akiletour-e2e, path: build-e2e }
+      - name: APK 0.1.5 réellement livré (release publique)
+        run: |
+          curl -sfL -o build-e2e/old-0.1.5.apk https://github.com/manudss/akiletour/releases/download/v0.1.5-test/akiletour-0.1.5-test.apk
+          echo "88877ef34db64a8efeb573cb3aa8760cb7be84b6f88f1eb993f24a22bbeff2d5  build-e2e/old-0.1.5.apk" | sha256sum -c -
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
