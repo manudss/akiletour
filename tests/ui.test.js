@@ -92,6 +92,19 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   assert.strictEqual((await p.$$('.pbar')).length, 5, 'une barre par personne');
   assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'historique sans débordement horizontal');
   const absentCol = await p.$eval('.pbar .pn', x => x.textContent); assert.ok(/1 absence\b/.test(absentCol), 'absence comptée une fois : ' + absentCol);
+  // cohérence des totaux : donut, légende, barres et historique viennent des mêmes tours validés
+  { const r = await p.evaluate(() => {
+      const t = window.__ak.state().tours[0]; let exp = 0, expAbsentSlots = 0, perTour = [];
+      t.history.forEach(h => { let c = 0; Object.keys(h.assign).forEach(pid => { const n = h.assign[pid].filter(x => x.type === 'task').length; if ((h.absent || []).indexOf(pid) >= 0) expAbsentSlots += n; else c += n; }); exp += c; perTour.push(c); });
+      const donut = Number(document.querySelector('.donutbox svg text').textContent);
+      const leg = [...document.querySelectorAll('.donutbox .leg li b')].map(b => Number(b.textContent));
+      const bars = [...document.querySelectorAll('.pbar .bar span[title]')].filter(x => !/^Repos/.test(x.title)).map(x => Number(x.textContent));
+      return { exp, expAbsentSlots, perTour, donut, legSum: leg.slice(0, t.tasks.length).reduce((a, b) => a + b, 0), barSum: bars.reduce((a, b) => a + b, 0), tours: t.history.length, opts: t.tasks.length };
+    });
+    console.log('totaux historique : ' + JSON.stringify(r));
+    assert.strictEqual(r.donut, r.exp, 'donut = attributions validées');
+    assert.strictEqual(r.legSum, r.exp, 'légende = donut'); assert.strictEqual(r.barSum, r.exp, 'barres = donut');
+    assert.strictEqual(r.expAbsentSlots, 0, 'une personne absente n\'a aucune part attribuée'); }
   // annuler le dernier tour
   await click('[data-act=undo]'); await click('[data-dlg="1"]');
   await p.waitForSelector('.tiles');

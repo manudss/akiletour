@@ -351,12 +351,12 @@
     if (!n) h += '<p class="note">Rien pour l\'instant : validez un premier tour pour voir apparaître les graphiques et les paliers.</p>';
     /* Répartition */
     if (n) {
-      h += '<div class="sec-t">Répartition des options</div><div class="card2 donutbox">' + donut(perTask, cols, 130) + '<ul class="leg">' + t.tasks.map(function (k, i) {
+      h += '<div class="sec-t">Répartition des options</div><p class="note" style="margin:0 16px">Attributions validées dans l\'appli : chaque tour valide une part par option. Les repos sont comptés à part et une personne marquée absente n\'a rien d\'attribué ce tour-là.</p><div class="card2 donutbox">' + donut(perTask, cols, 130) + '<ul class="leg">' + t.tasks.map(function (k, i) {
         return '<li><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + ' <b>' + perTask[i] + '</b></li>';
       }).join('') + (rests ? '<li><span class="dot" style="background:#e6e0d0"></span>Repos <b>' + rests + '</b></li>' : '') + '</ul></div>';
       /* Par personne : barres empilées aux couleurs des options */
       var mx = 1; t.people.forEach(function (p) { var tot = st[p.id].tasks.reduce(function (x, y) { return x + y; }, 0) + st[p.id].rests; if (tot > mx) mx = tot; });
-      h += '<div class="sec-t">Qui a fait quoi</div><div class="card2">' + t.people.map(function (p) {
+      h += '<div class="sec-t">Répartition par personne</div><div class="card2">' + t.people.map(function (p) {
         var s = st[p.id], bars = s.tasks.map(function (x, i) { return x ? '<span style="width:' + (100 * x / mx).toFixed(1) + '%;background:' + cols[i] + '" title="' + esc(t.tasks[i].name) + ' : ' + x + '">' + x + '</span>' : ''; }).join('') +
           (s.rests ? '<span style="width:' + (100 * s.rests / mx).toFixed(1) + '%;background:#e6e0d0;color:#555" title="Repos : ' + s.rests + '">' + s.rests + '</span>' : '');
         return '<div class="pbar"><div class="pn"><span class="dot" style="background:' + (p.color || '#ccc') + '"></span>' + esc(p.name) + (s.absent ? ' <small>· ' + s.absent + ' absence' + (s.absent > 1 ? 's' : '') + '</small>' : '') + '</div><div class="bar">' + (bars || '<em>pas encore</em>') + '</div></div>';
@@ -370,7 +370,7 @@
     }).join('') + bd.persons.map(function (b) {
       var on = b.who.length > 0;
       return '<div class="badge' + (on ? ' on' : '') + '"><span class="bi">' + ic(b.id === 'loyal' ? 'Cadeau' : 'Personne', 26, on ? '#fff' : '#9a9a9a') + '</span><b>' + esc(b.label) + '</b><small>' + (on ? b.who.map(function (id) { return esc(names[id] || '?'); }).join(', ') : esc(b.desc)) + '</small></div>';
-    }).join('') + '</div>';
+    }).join('') + '</div><p class="note">Les paliers comptent les tours validés dans l\'appli. Ils ne certifient pas que les tâches ont été réellement faites.</p>';
     /* Détail des tours */
     h += '<div class="sec-t">Tours validés</div>';
     if (!n) h += '<p class="note">Rien pour l\'instant.</p>';
