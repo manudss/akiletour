@@ -36,10 +36,19 @@ jobs:
           curl -sfL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
           echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: APK de test déboguables (v1 puis v2, clé jetable) pour le test de mise à jour
+        run: |
+          mkdir -p build-e2e
+          for v in 1 2; do
+            DEBUGGABLE=1 KEYSTORE=keystore/e2e.jks KEYSTORE_PASS=android VERSION_CODE=$((900000+v)) VERSION_NAME=e2e-$v bash scripts/build-apk.sh
+            cp build/akiletour.apk build-e2e/debug-$v.apk
+          done
       - name: Build APK et AAB
         run: |
           bash scripts/build-apk.sh
           bash scripts/build-aab.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: akiletour-e2e, path: build-e2e/ }
       - uses: actions/upload-artifact@v4
         with:
           name: akiletour-apk
@@ -57,7 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        with: { node-version: '22' }
       - uses: actions/download-artifact@v4
         with: { name: akiletour-apk, path: build }
       - name: KVM

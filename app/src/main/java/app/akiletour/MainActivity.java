@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.parseColor("#FFF3D6"));
         getWindow().setNavigationBarColor(Color.parseColor("#FFF3D6"));
-        if (getIntent().getBooleanExtra("devtools", false)) WebView.setWebContentsDebuggingEnabled(true);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#FFF3D6"));
         WebSettings s = web.getSettings();
