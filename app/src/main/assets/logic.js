@@ -200,7 +200,7 @@
     ok.forEach(function (t) {
       if (!t.opened || typeof t.opened !== 'object') t.opened = {};
       if (!Array.isArray(t.history)) t.history = [];
-      if (!t.name) t.name = 'Tour importé';
+      if (!t.name) t.name = 'Roue importée';
       if (!t.id) t.id = 'x' + Math.random().toString(36).slice(2, 9);
     });
     return { tours: ok, model: !!d.model, anon: !!d.anon };

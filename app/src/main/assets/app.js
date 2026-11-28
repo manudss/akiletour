@@ -51,7 +51,7 @@
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
   function newTour() {
     return {
-      id: uid(), name: 'Nouveau tour', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
+      id: uid(), name: 'Nouvelle roue', theme: 3, icon: 'Balai', cases: 24, mode: 'ordre',
       people: [], tasks: [],
       opened: {}, plan: null, history: []
     };
@@ -77,13 +77,13 @@
   /* ---- Accueil ---- */
   function renderHome() {
     var h = '<div class="top"><h1><img class="logo" src="logo-blanc.svg" alt="Akiletour?"></h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
-    if (!state.tours.length) h += '<p class="note">Aucun tour pour le moment. Créez-en un : choisissez les personnes, les tâches, et ouvrez une case à chaque tour.</p>';
+    if (!state.tours.length) h += '<p class="note">Aucune roue pour le moment. Créez-en une : choisissez les personnes, les tâches, et ouvrez une case à chaque tour.</p>';
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
       h += '<button class="card" style="background:' + mix(th[1], '#ffffff', 0.78) + ';color:' + mix(th[1], '#000000', 0.62) + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30, mix(th[1], '#000000', 0.55)) + '</span><span><b>' + esc(t.name) + '</b><small>' +
         t.people.length + ' pers. · ' + t.tasks.length + ' tâche' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
     });
-    h += '<button class="fab" data-act="new">+ Nouveau tour</button>';
+    h += '<button class="fab" data-act="new">+ Nouvelle roue</button>';
     $app.innerHTML = h;
   }
 
@@ -91,11 +91,11 @@
   function renderEdit() {
     var t = tour(), th = theme(t);
     var h = '<div class="top"><button data-act="back" aria-label="Retour">‹</button><h1>Réglages</h1></div>';
-    h += '<div class="sec-t">Nom du tour</div><div class="row"><input type="text" id="f-name" value="' + esc(t.name) + '" aria-label="Nom du tour"></div>';
+    h += '<div class="sec-t">Nom de la roue</div><div class="row"><input type="text" id="f-name" value="' + esc(t.name) + '" aria-label="Nom de la roue"></div>';
     h += '<div class="sec-t">Thème (10 au choix)</div><div class="sw">' + THEMES.map(function (x, i) {
       return '<button style="background:' + x[1] + '" data-act="theme" data-i="' + i + '" aria-pressed="' + (t.theme === i) + '" aria-label="Thème ' + esc(x[0]) + '"></button>';
     }).join('') + '</div>';
-    h += '<div class="sec-t">Icône de la carte</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
+    h += '<div class="sec-t">Icône de la roue</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
       return '<button data-act="icon" data-n="' + esc(n) + '" aria-pressed="' + (t.icon === n) + '" aria-label="' + esc(n) + '">' + ic(n, 26, '#004d52') + '</button>';
     }).join('') + '</div>';
     h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row"><input type="number" id="f-cases" min="1" max="100" value="' + t.cases + '" aria-label="Nombre de cases"></div>';
@@ -107,7 +107,7 @@
       return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Tâche ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une tâche</button>';
     h += '<p class="note">' + planText(t) + '</p>';
-    h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer ce tour</button>';
+    h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
     var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 24)); save(); };
@@ -308,22 +308,22 @@
   function getBackup() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch (e) { return null; } }
   function ioDialog() {
     var bk = getBackup(), has = bk && bk.state && Array.isArray(bk.state.tours);
-    dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Exportez vos cartes pour les garder ou les partager, ou ajoutez des cartes reçues. Importer n\'efface jamais vos cartes actuelles.</p>' +
-      (has ? '<p class="note" style="margin:0">Copie de sécurité du ' + esc(new Date(bk.ts).toLocaleString('fr-FR')) + ' : ' + bk.state.tours.length + ' carte(s).</p>' : ''), [
+    dialog('Exporter / importer', '<p class="note" style="margin:0 0 8px">Exportez vos roues pour les garder ou les partager, ou ajoutez des roues reçues. Importer n\'efface jamais vos roues actuelles.</p>' +
+      (has ? '<p class="note" style="margin:0">Copie de sécurité du ' + esc(new Date(bk.ts).toLocaleString('fr-FR')) + ' : ' + bk.state.tours.length + ' roue(s).</p>' : ''), [
       { label: 'Fermer', cls: 'sec' },
-      { label: 'Exporter des cartes', keep: true, fn: exportDialog },
-      { label: 'Importer des cartes', keep: true, fn: importDialog }
+      { label: 'Exporter des roues', keep: true, fn: exportDialog },
+      { label: 'Importer des roues', keep: true, fn: importDialog }
     ].concat(has ? [{ label: 'Annuler le dernier import', cls: 'warn', keep: true, fn: function () {
-      confirmBox('Revenir à vos cartes d\'avant le dernier import ?', 'Revenir', function () { state = bk.state; ensureColors && state.tours.forEach(ensureColors); save(); go('home'); toast('Retour à la copie de sécurité'); });
+      confirmBox('Revenir à vos roues d\'avant le dernier import ?', 'Revenir', function () { state = bk.state; ensureColors && state.tours.forEach(ensureColors); save(); go('home'); toast('Retour à la copie de sécurité'); });
     } }] : []));
   }
   function exportDialog() {
     var rows = state.tours.map(function (t, i) { return '<label class="chk"><input type="checkbox" data-ex="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches)</small></label>'; }).join('');
-    dialog('Exporter des cartes', '<div class="sec-t">Cartes à exporter</div>' + (rows || '<p class="note">Aucune carte.</p>') +
+    dialog('Exporter des roues', '<div class="sec-t">Roues à exporter</div>' + (rows || '<p class="note">Aucune roue.</p>') +
       '<div class="sec-t">Contenu</div><label class="chk"><input type="radio" name="exm" value="full" checked> Complet : avec historique et résultats</label>' +
       '<label class="chk"><input type="radio" name="exm" value="model"> Modèle : sans historique ni résultats</label>' +
       '<label class="chk"><input type="checkbox" id="ex-anon"> Anonymiser les prénoms (Personne 1, 2...)</label>' +
-      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de cartes et de tâches restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune carte cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
+      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de roues et de tâches restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune roue cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
       { label: 'Copier', keep: true, fn: function () { copyText(document.getElementById('io').value); } },
       { label: 'Partager', keep: true, fn: function () { shareText(document.getElementById('io').value); } }]);
@@ -338,7 +338,7 @@
     upd();
   }
   function importDialog() {
-    dialog('Importer des cartes', '<p class="note" style="margin:0 0 8px">Collez le texte reçu. Vous choisirez ensuite les cartes à ajouter.</p><textarea id="io-in" rows="6" aria-label="Texte à importer"></textarea>', [
+    dialog('Importer des roues', '<p class="note" style="margin:0 0 8px">Collez le texte reçu. Vous choisirez ensuite les roues à ajouter.</p><textarea id="io-in" rows="6" aria-label="Texte à importer"></textarea>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
       { label: 'Lire', keep: true, fn: function () {
         var d = L.parseImport(document.getElementById('io-in').value);
@@ -351,15 +351,15 @@
       var n = Object.keys(t.opened || {}).length;
       return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' tâches, ' + n + ' tour(s) joué(s))</small></label>';
     }).join('');
-    dialog('Cartes trouvées', (d.model ? '<p class="note" style="margin:0 0 6px">Version modèle : sans historique.</p>' : '') + rows + '<p class="note" style="margin:8px 0 0">Elles sont ajoutées à vos cartes. Rien n\'est effacé, et une copie de sécurité est faite avant.</p>', [
+    dialog('Roues trouvées', (d.model ? '<p class="note" style="margin:0 0 6px">Version modèle : sans historique.</p>' : '') + rows + '<p class="note" style="margin:8px 0 0">Elles sont ajoutées à vos roues. Rien n\'est effacé, et une copie de sécurité est faite avant.</p>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: importDialog },
-      { label: 'Ajouter ces cartes', keep: true, fn: function () {
+      { label: 'Ajouter ces roues', keep: true, fn: function () {
         var pick = [].slice.call($dlg.querySelectorAll('[data-im]')).filter(function (e) { return e.checked; }).map(function (e) { return d.tours[+e.getAttribute('data-im')]; });
-        if (!pick.length) { toast('Aucune carte choisie'); return; }
+        if (!pick.length) { toast('Aucune roue choisie'); return; }
         try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ ts: Date.now(), state: state })); } catch (e) { toast('Copie de sécurité impossible : import annulé'); return; }
         var added = L.mergeImport(state, pick, uid);
         added.forEach(function (t) { ensureColors(t); mergeKnown(t); });
-        save(); closeDlg(); go('home'); toast(added.length + ' carte(s) ajoutée(s)');
+        save(); closeDlg(); go('home'); toast(added.length + ' roue(s) ajoutée(s)');
       } }]);
   }
   function toast(msg) { var d = document.createElement('div'); d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#004d52;color:#fff;padding:10px 16px;border-radius:20px;z-index:20'; d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 1800); }
@@ -393,7 +393,7 @@
       dialog('Icône de la tâche', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
       $dlg.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { t.tasks[i].icon = b.getAttribute('data-pick'); save(); closeDlg(); renderEdit(); }; });
     }
-    else if (a === 'deltour') confirmBox('Supprimer ce tour et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
+    else if (a === 'deltour') confirmBox('Supprimer cette roue et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
     else if (a === 'case') {
       var next = Object.keys(t.opened).length;
       if (t.opened[i]) { view = { name: 'wheel', id: t.id, n: i }; render(); }

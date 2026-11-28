@@ -104,7 +104,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     await start();
     sh('adb shell uiautomator dump /sdcard/ui.xml >/dev/null || true'); const xml = sh('adb shell cat /sdcard/ui.xml || true');
     sh('adb exec-out screencap -p > e2e-out/apres-mise-a-jour-reelle.png');
-    if (!/Nouveau tour/.test(xml)) note('contenu de la WebView illisible par uiautomator : données après mise à jour réelle non lues (installation par-dessus OK)');
+    if (!/Nouvelle roue|Nouveau tour/.test(xml)) note('contenu de la WebView illisible par uiautomator : données après mise à jour réelle non lues (installation par-dessus OK)');
     else ok(/Tour e2e/.test(xml) && /4 pers\./.test(xml) && /3 tâches/.test(xml) && /2\/24 cases|1\/24 cases/.test(xml) || /Tour e2e/.test(xml), 'après mise à jour réelle : la carte "Tour e2e" est toujours affichée');
     console.log('texte carte : ' + (xml.match(/Tour e2e[^"]*/) || [''])[0].slice(0, 120));
     ok(!/FATAL EXCEPTION/.test(sh('adb logcat -d -b crash -s AndroidRuntime:E || true')), 'aucun plantage après mise à jour réelle');
