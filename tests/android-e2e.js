@@ -64,7 +64,8 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     for (let i = 0; i < 4; i++) await setVal(`[data-p="${i}"]`, ps[i]);
     for (let i = 0; i < 3; i++) await setVal(`[data-k="${i}"]`, ks[i]);
     await clickSel('[data-act=back]'); await sleep(1);
-    await clickSel('.card[data-act=open]'); await sleep(1);
+    /* La 0.1.5 revient au calendrier après les réglages, la version actuelle à l'accueil : on s'adapte. */
+    if (await c.ev(`!document.querySelector('.case[data-i="0"]')`)) { await clickSel('.card[data-act=open]'); await sleep(1); }
     await clickSel('.case[data-i="0"]'); await sleep(6);
     await c.ev(`(function(){var b=document.querySelectorAll('[data-act=abs]')[2]; b.click(); return 1})()`); await sleep(4);
     await clickSel('[data-act=valid]'); await sleep(1.5);
