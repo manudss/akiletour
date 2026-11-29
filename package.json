@@ -1,0 +1,15 @@
+{
+  "name": "akiletour",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Akiletour? : tours de tâches équitables",
+  "scripts": {
+    "test": "node --test tests/logic.test.js && node tests/ui.test.js",
+    "test:logic": "node --test tests/logic.test.js",
+    "test:ui": "node tests/ui.test.js",
+    "build:apk": "bash scripts/build-apk.sh"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^22.15.0"
+  }
+}

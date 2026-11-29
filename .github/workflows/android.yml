@@ -1,0 +1,94 @@
+name: android
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/**, main]
+  pull_request:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm ci
+      - name: Tests de logique (équité)
+        run: npm run test:logic
+      - name: Tests d'interface (Chrome, mobile et bureau)
+        run: CHROME="$(which google-chrome)" npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-ui, path: shots/ }
+      - name: Clé de signature stable (secrets du dépôt)
+        env:
+          KS_B64: ${{ secrets.AKILETOUR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.AKILETOUR_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then mkdir -p keystore && echo "$KS_B64" | base64 -d > keystore/release.jks && echo "KEYSTORE=keystore/release.jks" >> "$GITHUB_ENV"; echo "::add-mask::$KS_PASS"; echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"; else echo "Pas de secret: clé de débogage éphémère"; fi
+      - name: SDK Android 36 et outils
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          curl -sfL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: APK de test déboguables (v1 puis v2, clé jetable) pour le test de mise à jour
+        run: |
+          mkdir -p build-e2e
+          for v in 1 2; do
+            DEBUGGABLE=1 KEYSTORE=keystore/e2e.jks KEYSTORE_PASS=android VERSION_CODE=$((900000+v)) VERSION_NAME=e2e-$v bash scripts/build-apk.sh
+            cp build/akiletour.apk build-e2e/debug-$v.apk
+          done
+      - name: Build APK et AAB
+        run: |
+          VERSION_CODE=200000 VERSION_NAME=ci bash scripts/build-apk.sh
+          bash scripts/build-aab.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: akiletour-e2e, path: build-e2e/ }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: akiletour-apk
+          path: |
+            build/akiletour.apk
+            build/akiletour.aab
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    # L'API 36 se bloque souvent (non lié à l'appli) : tentée mais non bloquante. API 34 = contrôle exigé par le workflow release.
+    continue-on-error: ${{ matrix.api == 36 }}
+    timeout-minutes: ${{ matrix.api == 36 && 12 || 30 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: akiletour-apk, path: build }
+      - uses: actions/download-artifact@v4
+        with: { name: akiletour-e2e, path: build-e2e }
+      - name: APK 0.1.5 réellement livré (release publique)
+        run: |
+          curl -sfL -o build-e2e/old-0.1.5.apk https://github.com/manudss/akiletour/releases/download/v0.1.5-test/akiletour-0.1.5-test.apk
+          echo "88877ef34db64a8efeb573cb3aa8760cb7be84b6f88f1eb993f24a22bbeff2d5  build-e2e/old-0.1.5.apk" | sha256sum -c -
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test sur émulateur Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: node tests/android-e2e.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'android-e2e-${{ matrix.api }}', path: e2e-out/ }
