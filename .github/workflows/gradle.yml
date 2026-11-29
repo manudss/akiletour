@@ -30,14 +30,14 @@ jobs:
           ALIAS=$(keytool -list -keystore "$KS" -storepass "$KP" 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}')
           echo "KEYSTORE=$KS" >> "$GITHUB_ENV"; echo "KEYSTORE_PASS=$KP" >> "$GITHUB_ENV"; echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
       - name: Build APK et AAB avec Gradle
-        run: gradle --no-daemon -PversionCode=200000 -PversionName=ci assembleRelease bundleRelease
+        run: gradle --no-daemon -PversionCode=200003 -PversionName=ci assembleRelease bundleRelease
       - name: Vérifier (signature, version, permissions, contenu)
         run: |
           BT="$ANDROID_HOME/build-tools/36.0.0"; APK=app/build/outputs/apk/release/app-release.apk
           ls -l "$APK" app/build/outputs/bundle/release/app-release.aab
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/sig.txt | head -8; grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt && echo "ok: signature v2 et v3"
           "$BT/aapt2" dump badging "$APK" | tee /tmp/badging.txt | grep -E "^(package|sdkVersion|targetSdk|application-label|launchable)"
-          grep -q "name='app.akiletour' versionCode='200000' versionName='ci'" /tmp/badging.txt
+          grep -q "name='app.akiletour' versionCode='200003' versionName='ci'" /tmp/badging.txt
           grep -q "^minSdkVersion:'24'" /tmp/badging.txt && grep -q "^targetSdkVersion:'36'" /tmp/badging.txt
           if grep -q "uses-permission" /tmp/badging.txt; then echo "ECHEC: permission inattendue"; grep uses-permission /tmp/badging.txt; exit 1; fi
           echo "ok: package, version, minSdk 24, targetSdk 36, aucune permission"
@@ -50,7 +50,7 @@ jobs:
           SDK="$ANDROID_HOME"; export ANDROID_HOME
           sed -i 's#^SDK=.*#SDK="$ANDROID_HOME"#' scripts/build-apk.sh
           cp app/src/main/AndroidManifest.xml /tmp/m.xml
-          VERSION_CODE=200000 VERSION_NAME=ci KEYSTORE=keystore/gradle-old.jks KEYSTORE_PASS=android bash scripts/build-apk.sh >/dev/null
+          VERSION_CODE=200003 VERSION_NAME=ci KEYSTORE=keystore/gradle-old.jks KEYSTORE_PASS=android bash scripts/build-apk.sh >/dev/null
           cp build/akiletour.apk /tmp/old.apk
           mkdir -p /tmp/o /tmp/n; unzip -q /tmp/old.apk 'assets/*' -d /tmp/o; unzip -q app/build/outputs/apk/release/app-release.apk 'assets/*' -d /tmp/n
           diff -r /tmp/o/assets /tmp/n/assets && echo "ok: assets identiques au build historique"
@@ -72,3 +72,38 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/release/app-release.aab
+  update:
+    needs: gradle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: akiletour-gradle, path: gradle-out }
+      - name: APK 1.0.2 publié (somme vérifiée)
+        run: |
+          mkdir -p old && cd old
+          curl -sfLO https://github.com/manudss/akiletour/releases/download/v1.0.2/akiletour-1.0.2.apk
+          curl -sfLO https://github.com/manudss/akiletour/releases/download/v1.0.2/SHA256SUMS.txt
+          grep " akiletour-1.0.2.apk$" SHA256SUMS.txt | sha256sum -c -
+      - run: find gradle-out -type f
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Mise à jour 1.0.2 vers APK Gradle (émulateur Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          OLD_APK: old/akiletour-1.0.2.apk
+          NEW_APK: gradle-out/apk/release/app-release.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: node tests/gradle-update.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: gradle-update, path: e2e-out/ }
