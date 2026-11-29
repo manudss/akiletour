@@ -10,6 +10,9 @@ process.on('uncaughtException', e => arret('exception non rattrapée : ' + (e &&
 process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const ok = (c, m) => { if (!c) { console.error('ECHEC: ' + m); process.exit(1); } console.log('ok: ' + m); };
+let fini = false;
+// Garde-fou : si Node s'arrête avant le marqueur de fin (émulateur tombé, promesse jamais résolue), ce n'est pas un succès.
+process.on('exit', c => { if (!fini && c === 0) { console.error("ECHEC: le test s'est arrêté avant la fin (marqueur 'Android E2E OK' absent)"); process.exitCode = 1; } });
 const note = m => console.log('non vérifié: ' + m);
 fs.mkdirSync('e2e-out', { recursive: true });
 const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
@@ -343,5 +346,6 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   for (const t0 of existingBefore.tours) { const t1 = s2.tours.find(x => x.id === t0.id); ok(t1 && diff(t0, t1, 'x', []).length === 0, 'après imports : roue "' + t0.name + '" intacte'); }
   noCrash('mode dates : aucun plantage');
   c.close();
+  fini = true;
   console.log('Android E2E OK');
 })().catch(e => { console.error(e.stack || e.message); process.exit(1); });
