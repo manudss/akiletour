@@ -470,7 +470,10 @@
     appel('inviter', { groupe: st.groupe.id, code: code, jours: 3 }).then(function (r) {
       if (!r.ok) { A().toast('Invitation impossible (' + (r.raison || 'erreur') + ')'); return; }
       var txt = texteInvitation(code);
-      A().dialog('Inviter un proche', '<p class="note" style="margin:0 0 8px">Envoie ce texte par le canal de ton choix (message, courriel…). Le code est à usage unique et expire dans 3 jours. Il ouvre le groupe, pas tes roues : tu choisis ensuite qui voit chaque roue.</p>' +
+      var qr = '';
+      try { var q = qrcode(0, 'M'); q.addData(txt.slice(txt.indexOf('akiletour-sync:'))); q.make(); qr = q.createDataURL(4, 8); } catch (e) { qr = ''; }
+      A().dialog('Inviter un proche', '<p class="note" style="margin:0 0 8px">Envoie ce texte par le canal de ton choix (message, courriel…), ou fais scanner le QR : il contient le même bloc. Le code est à usage unique et expire dans 3 jours. Il ouvre le groupe, pas tes roues : tu choisis ensuite qui voit chaque roue.</p>' +
+        (qr ? '<div style="text-align:center;margin:6px 0"><img src="' + qr + '" alt="QR de l\'invitation" style="width:190px;height:190px;image-rendering:pixelated"></div>' : '') +
         '<textarea id="sy-invt" rows="6" readonly aria-label="Texte d\'invitation">' + esc(txt) + '</textarea>',
         [{ label: 'Fermer', cls: 'sec' },
           { label: 'Copier', keep: true, fn: function () { A().copyText(txt); } },

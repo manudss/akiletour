@@ -8,7 +8,9 @@ android {
     namespace 'app.akiletour'
     compileSdk 36
     defaultConfig {
-        applicationId 'app.akiletour'
+        applicationId (project.findProperty('appId') ?: 'app.akiletour')
+        // -PappId=app.akiletour.b (builds de débogage des essais CI) : installe une seconde
+        // instance de l'appli pour éprouver deux clients simultanés. Les builds livrés gardent app.akiletour.
         minSdk 24
         targetSdk 36
         versionCode vCode
