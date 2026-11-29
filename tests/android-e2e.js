@@ -10,6 +10,12 @@ const note = m => console.log('non vérifié: ' + m);
 fs.mkdirSync('e2e-out', { recursive: true });
 const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
 
+const noCrash = (label, cmd) => {
+  const log = sh(cmd || 'adb logcat -d -b crash -s AndroidRuntime:E || true');
+  const bad = /FATAL EXCEPTION/.test(log);
+  if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
+  ok(!bad, label);
+};
 async function cdp(soft) {
   let pid = '';
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
@@ -48,7 +54,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   let sz = 0;
   for (let i = 0; i < 6 && sz <= 8000; i++) { sh('adb exec-out screencap -p > e2e-out/accueil.png'); sz = fs.statSync('e2e-out/accueil.png').size; if (sz <= 8000) await sleep(3); }
   ok(sz > 8000, 'capture non vide (' + sz + ' octets)');
-  ok(!/FATAL EXCEPTION/.test(sh('adb logcat -d -b crash,main -s AndroidRuntime:E ActivityManager:I *:F')), 'aucun plantage dans le journal');
+  noCrash('aucun plantage dans le journal', 'adb logcat -d -b crash,main -s AndroidRuntime:E ActivityManager:I *:F');
   sh('adb shell input keyevent KEYCODE_BACK'); await sleep(2);
   ok(!/app\.akiletour/.test(top()), 'retour depuis l\'accueil quitte l\'écran de l\'appli');
 
@@ -56,7 +62,12 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   if (!fs.existsSync(d1) || !fs.existsSync(d2)) { note('APK déboguables absents, partie 2 ignorée'); return; }
   const KEY = 'akiletour.v1';
   let c;
-  const clickSel = async sel => ok(await c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`) === true, 'clic ' + sel);
+  const clickSel = async sel => {
+    let r = false;
+    for (let i = 0; i < 12 && r !== true; i++) { r = await c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`); if (r !== true) await sleep(1); }
+    if (r !== true) { fs.writeFileSync('e2e-out/page-sans-' + sel.replace(/\W+/g, '-') + '.txt', String(await c.ev('document.body ? document.body.innerText.slice(0, 600) : "pas de body"'))); }
+    ok(r === true, 'clic ' + sel);
+  };
   const setVal = (sel, v) => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return 1})()`);
   /* Jeu d'essai créé par l'interface réelle : 4 personnes, 3 tâches, un tour validé avec une absence, un tour ouvert non validé. */
   async function createDataset() {
@@ -120,7 +131,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     if (!/Nouvelle roue|Nouveau tour/.test(xml)) note('contenu de la WebView illisible par uiautomator : données après mise à jour réelle non lues (installation par-dessus OK)');
     else ok(/Tour e2e/.test(xml) && /4 pers\./.test(xml) && /3 (tâches|options)/.test(xml) && /2\/24 cases|1\/24 cases/.test(xml) || /Tour e2e/.test(xml), 'après mise à jour réelle : la carte "Tour e2e" est toujours affichée');
     console.log('texte carte : ' + (xml.match(/Tour e2e[^"]*/) || [''])[0].slice(0, 120));
-    ok(!/FATAL EXCEPTION/.test(sh('adb logcat -d -b crash -s AndroidRuntime:E || true')), 'aucun plantage après mise à jour réelle');
+    noCrash('aucun plantage après mise à jour réelle');
   } else note('APK 0.1.5 livré absent : mise à jour réelle non testée');
 
   /* B. Compatibilité des données : le jeu créé par la 0.1.5 est chargé par le code actuel, rien n'est perdu. */
@@ -160,7 +171,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   if (/akiletour-e2e-copie/.test(clip)) ok(true, 'copier : texte présent dans le presse-papiers Android'); else note('lecture du presse-papiers impossible sur cette image (' + clip.slice(0, 60) + ')');
   await c.ev("Android.share('partage e2e'), 1"); await sleep(2);
   sh('adb exec-out screencap -p > e2e-out/partage.png');
-  ok(!/FATAL EXCEPTION/.test(sh('adb logcat -d -b crash -s AndroidRuntime:E || true')), 'partager : aucun plantage');
+  noCrash('partager : aucun plantage');
   console.log('écran après partager : ' + top().slice(0, 120));
   sh('adb shell input keyevent KEYCODE_BACK'); await sleep(2);
   if (!/app\.akiletour/.test(top())) { c.close(); await reopen(); }
