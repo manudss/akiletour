@@ -12,7 +12,8 @@ const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResume
 
 const noCrash = (label, cmd) => {
   const log = sh(cmd || 'adb logcat -d -b crash -s AndroidRuntime:E || true');
-  const bad = /FATAL EXCEPTION/.test(log);
+  const bad = /FATAL EXCEPTION[\s\S]{0,300}?Process: app\.akiletour/.test(log);
+  if (!bad && /FATAL EXCEPTION/.test(log)) console.log('note : plantage hors app (processus système, ex. UiAutomation), non compté comme plantage de l\'app');
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
