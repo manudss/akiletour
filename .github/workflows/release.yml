@@ -85,7 +85,8 @@ jobs:
             const need = ['build', 'emulator (34)'];
             let missing = need, state = '';
             for (let i = 0; i < 40; i++) {
-              const runs = await github.paginate(github.rest.checks.listForRef, {...context.repo, ref: pr.head.sha, per_page: 100}, r => r.data.check_runs);
+              const runs = await github.paginate(github.rest.checks.listForRef, {...context.repo, ref: pr.head.sha, per_page: 100});
+              // paginate renvoie déjà la liste des contrôles : l'ancienne forme (r => r.data.check_runs) donnait des éléments undefined et plantait la porte de publication.
               const by = n => runs.filter(r => r.name === n).sort((x, y) => new Date(y.started_at) - new Date(x.started_at))[0];
               const st = need.map(n => { const r = by(n); return !r ? 'absent' : r.status !== 'completed' ? 'en cours' : r.conclusion; });
               missing = need.filter((n, k) => st[k] !== 'success');
