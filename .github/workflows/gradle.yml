@@ -65,7 +65,7 @@ jobs:
           icon_paths /tmp/old.apk > /tmp/ic-old.txt; icon_paths "$NEW" > /tmp/ic-new.txt
           echo "icônes déclarées, ancien build :"; cat /tmp/ic-old.txt; echo "icônes déclarées, Gradle :"; cat /tmp/ic-new.txt
           [ -s /tmp/ic-old.txt ] || { echo "ECHEC: aucune icône lue dans l'ancien build"; exit 1; }
-          command -v compare >/dev/null || { echo "ECHEC: outil compare (ImageMagick) absent, comparaison de pixels impossible"; exit 1; }
+          command -v compare >/dev/null || sudo apt-get install -y -qq imagemagick >/dev/null 2>&1; command -v compare >/dev/null || { echo "ECHEC: outil compare (ImageMagick) absent, comparaison de pixels impossible"; exit 1; }
           mkdir -p /tmp/icn; n=0
           while read d path; do
             npath=$(awk -v d="$d" '$1==d{print $2}' /tmp/ic-new.txt)
