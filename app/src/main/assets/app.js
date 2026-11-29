@@ -72,13 +72,24 @@
     var done = [];
     function mig(r) {
       if (!r || typeof r !== 'object' || done.indexOf(r) >= 0) return; done.push(r);
-      if (!Array.isArray(r.topts)) { r.topts = snapTasks(t); if (r.tcolors) r.topts.forEach(function (o, i) { if (r.tcolors[i]) o.color = r.tcolors[i]; }); }
+      if (!Array.isArray(r.topts)) { r.topts = snapTasks(t); r.topts.forEach(function (o) { o.est = true; });  /* nom repris des options actuelles : non garanti pour un tour d'avant la mise à jour */ if (r.tcolors) r.topts.forEach(function (o, i) { if (r.tcolors[i]) o.color = r.tcolors[i]; }); }
     }
     (t.history || []).forEach(mig); Object.keys(t.opened || {}).forEach(function (k) { mig(t.opened[k]); });
   }
   /* Historique relu avec les rangs actuels des options (par id) : une option retirée n'a plus de colonne, les autres gardent leurs comptes. */
-  function normHistory(t) {
-    var cur = {}; t.tasks.forEach(function (k, i) { cur[k.id] = i; });
+  /* Options des statistiques : les options actuelles, puis les options retirées (dernier nom connu dans les tours), avec removed:true. */
+  function statOpts(t) {
+    var all = t.tasks.map(function (k) { return { id: k.id, name: k.name, color: k.color || '#888', removed: false }; }), known = {};
+    all.forEach(function (o) { known[o.id] = 1; });
+    t.history.forEach(function (r) { (r.topts || []).forEach(function (o, i) {
+      if (known[o.id]) return;
+      var used = (r.slots || []).some(function (sl) { return sl.type === 'task' && sl.task === i; }); if (!used) return;
+      known[o.id] = 1; all.push({ id: o.id, name: o.name, color: (r.tcolors && r.tcolors[i]) || o.color || '#888', removed: true });
+    }); });
+    return all;
+  }
+  function normHistory(t, withRemoved) {
+    var cur = {}; (withRemoved ? statOpts(t) : t.tasks).forEach(function (k, i) { cur[k.id] = i; });
     function mapSl(r, sl) { if (sl.type !== 'task') return sl; var o = r.topts && r.topts[sl.task], i = o ? cur[o.id] : sl.task; return i === undefined ? null : { type: 'task', task: i }; }
     return t.history.map(function (r) {
       var c = {}; for (var k in r) c[k] = r[k];
@@ -357,8 +368,8 @@
   function slotInfo(t, res, i) {
     var s = res.slots[i];
     if (s.type === 'rest') { var k = 0; for (var j = 0; j < i; j++) if (res.slots[j].type === 'rest') k++; return { name: 'Repos ' + (k + 1), icon: 'Lit', color: REST_COLOR }; }
-    var sn = (res.topts && res.topts[s.task]) || null, live = sn && t.tasks.filter(function (k) { return k.id === sn.id; })[0];
-    var tk = live || sn || t.tasks[s.task] || { name: '?', icon: 'Roue' };
+    var sn = (res.topts && res.topts[s.task]) || null;
+    var tk = sn || t.tasks[s.task] || { name: '?', icon: 'Roue' };
     return { name: tk.name, icon: tk.icon || (sn && sn.icon) || 'Roue', color: (res.tcolors && res.tcolors[s.task]) || (sn && sn.color) || PAL[s.task % PAL.length] };
   }
   function ink(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1b1b1b' : '#fff'; }
@@ -471,9 +482,9 @@
     return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" role="img" aria-label="Répartition des options">' + o + '<text x="50" y="55" text-anchor="middle" font-size="18" font-weight="700" fill="#004d52">' + tot + '</text></svg>';
   }
   function renderHist() {
-    var t = tour(), th = theme(t), st = L.stats(normHistory(t), t.people, t.tasks), n = t.history.length;
-    var ids = t.people.map(function (p) { return p.id; }), cols = t.tasks.map(function (k) { return k.color || '#888'; });
-    var perTask = t.tasks.map(function (k, i) { return t.people.reduce(function (x, p) { return x + st[p.id].tasks[i]; }, 0); });
+    var t = tour(), th = theme(t), st = L.stats(normHistory(t, true), t.people, statOpts(t)), n = t.history.length;
+    var ids = t.people.map(function (p) { return p.id; }), so = statOpts(t), cols = so.map(function (k) { return k.color || '#888'; });
+    var perTask = so.map(function (k, i) { return t.people.reduce(function (x, p) { return x + st[p.id].tasks[i]; }, 0); });
     var rests = t.people.reduce(function (x, p) { return x + st[p.id].rests; }, 0), abs = t.people.reduce(function (x, p) { return x + st[p.id].absent; }, 0);
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour">‹</button><h1>Historique</h1></div>';
     /* Chiffres clés + avancement */
@@ -487,16 +498,16 @@
     if (!n) h += '<p class="note">Rien pour l\'instant : validez un premier tour pour voir apparaître les graphiques et les paliers.</p>';
     /* Répartition */
     if (n) {
-      h += '<div class="sec-t">Répartition des options</div><p class="note" style="margin:0 16px">Attributions validées dans l\'appli : chaque tour valide une part par option. Les repos sont comptés à part et une personne marquée absente n\'a rien d\'attribué ce tour-là.</p><div class="card2 donutbox">' + donut(perTask, cols, 130) + '<ul class="leg">' + t.tasks.map(function (k, i) {
-        return '<li><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + ' <b>' + perTask[i] + '</b></li>';
+      h += '<div class="sec-t">Répartition des options</div><p class="note" style="margin:0 16px">Attributions validées dans l\'appli : chaque tour valide une part par option. Les repos sont comptés à part et une personne marquée absente n\'a rien d\'attribué ce tour-là.</p><div class="card2 donutbox">' + donut(perTask, cols, 130) + '<ul class="leg">' + so.map(function (k, i) {
+        return '<li><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + (k.removed ? ' <small>(retirée)</small>' : '') + ' <b>' + perTask[i] + '</b></li>';
       }).join('') + (rests ? '<li><span class="dot" style="background:#e6e0d0"></span>Repos <b>' + rests + '</b></li>' : '') + '</ul></div>';
       /* Par personne : barres empilées aux couleurs des options */
       var mx = 1; t.people.forEach(function (p) { var tot = st[p.id].tasks.reduce(function (x, y) { return x + y; }, 0) + st[p.id].rests; if (tot > mx) mx = tot; });
       h += '<div class="sec-t">Répartition par personne</div><div class="card2">' + t.people.map(function (p) {
-        var s = st[p.id], bars = s.tasks.map(function (x, i) { return x ? '<span style="width:' + (100 * x / mx).toFixed(1) + '%;background:' + cols[i] + '" title="' + esc(t.tasks[i].name) + ' : ' + x + '">' + x + '</span>' : ''; }).join('') +
+        var s = st[p.id], bars = s.tasks.map(function (x, i) { return x ? '<span style="width:' + (100 * x / mx).toFixed(1) + '%;background:' + cols[i] + '" title="' + esc(so[i].name + (so[i].removed ? ' (retirée)' : '')) + ' : ' + x + '">' + x + '</span>' : ''; }).join('') +
           (s.rests ? '<span style="width:' + (100 * s.rests / mx).toFixed(1) + '%;background:#e6e0d0;color:#555" title="Repos : ' + s.rests + '">' + s.rests + '</span>' : '');
         return '<div class="pbar"><div class="pn"><span class="dot" style="background:' + (p.color || '#ccc') + '"></span>' + esc(p.name) + (s.absent ? ' <small>· ' + s.absent + ' absence' + (s.absent > 1 ? 's' : '') + '</small>' : '') + '</div><div class="bar">' + (bars || '<em>pas encore</em>') + '</div></div>';
-      }).join('') + '<div class="leg2">' + t.tasks.map(function (k, i) { return '<span><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + '</span>'; }).join('') + '</div></div>';
+      }).join('') + '<div class="leg2">' + so.map(function (k, i) { return '<span><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + (k.removed ? ' (retirée)' : '') + '</span>'; }).join('') + '</div></div>';
     }
     /* Paliers */
     var bd = L.badges(normHistory(t), ids, t.tasks.length, t.cases); if (dm) bd.collective = bd.collective.filter(function (b) { return b.id !== 'half' && b.id !== 'full'; }); var names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });

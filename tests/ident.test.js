@@ -28,9 +28,15 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   assert.deepStrictEqual(t.history[0].topts.map(o => o.name), ['Alpha', 'Bravo', 'Charlie'], 'migration : copie des options dans le tour passé');
   assert.deepStrictEqual(t.opened[0].topts.map(o => o.id), t.tasks.map(k => k.id));
   const ids0 = t.tasks.map(k => k.id);
+  const totals = async () => { await click('[data-act=hist]'); await p.waitForSelector('.pbar'); const r = await p.evaluate(() => ({
+    donut: +document.querySelector('.donutbox svg text').textContent, leg: [...document.querySelectorAll('.leg li b')].reduce((x, e) => x + (+e.textContent || 0), 0),
+    legNames: [...document.querySelectorAll('.leg li')].map(e => e.textContent.replace(/\s+/g, ' ').trim()),
+    bars: [...document.querySelectorAll('.bar span[title]')].filter(e => !/^Repos/.test(e.title)).reduce((x, e) => x + (+e.textContent || 0), 0) }));
+    await click('[data-act=cal]'); return r; };
   // libellé d'un tour passé lu dans la vraie page (case ouverte -> roue)
   const label = async () => { await click('.case.open[data-i="0"]'); await p.waitForSelector('svg.wheel'); const l = await p.$eval('svg.wheel', e => e.getAttribute('aria-label')); await click('[data-act=cal]'); return l; };
   await p.waitForSelector('.card'); await click('.card[data-act=open]'); await p.waitForSelector('.case.open');
+  const tot0 = await totals(); assert.deepStrictEqual([tot0.donut, tot0.leg, tot0.bars], [3, 3, 3], 'avant suppression : donut, légende et barres = 3 attributions ' + JSON.stringify(tot0));
   const l0 = await label(); assert.ok(/Ana, Alpha/.test(l0) && /Ben, Bravo/.test(l0) && /Ana, Charlie/.test(l0), l0);
   // suppression de "Bravo" : le tour passé garde son nom
   await click('[data-act=edit]'); await p.waitForSelector('[data-act=delk]');
@@ -39,20 +45,29 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   t = await st(); assert.deepStrictEqual(t.tasks.map(k => k.name), ['Alpha', 'Charlie'], 'option retirée');
   await click('[data-act=cal]'); await p.waitForSelector('.case.open');
   const l1 = await label(); assert.strictEqual(l1, l0, 'suppression : le tour passé garde ses options, noms identiques');
+  const tot1 = await totals(); assert.deepStrictEqual([tot1.donut, tot1.leg, tot1.bars], [3, 3, 3], 'après suppression : même somme ' + JSON.stringify(tot1));
+  assert.ok(tot1.legNames.some(x => /Bravo.*retirée/.test(x)), 'option retirée distinguée dans la légende : ' + tot1.legNames);
+  assert.ok(!(await p.evaluate(() => /Bravo/.test(document.body.innerText) )), 'pas dans les réglages/cases');
   // réorganisation : Alpha passe en dernier
   await click('[data-act=edit]'); await p.waitForSelector('.grip[data-grip=k]');
   await p.focus('.grip[data-grip=k][data-i="0"]'); await p.keyboard.press('ArrowDown'); await wait(300);
   t = await st(); assert.deepStrictEqual(t.tasks.map(k => k.name), ['Charlie', 'Alpha']);
   await click('[data-act=cal]'); await p.waitForSelector('.case.open');
   assert.strictEqual(await label(), l0, 'réorganisation : tour passé identique');
+  // renommage courant : le tour passé garde le nom de son époque (copie historique)
+  await click('[data-act=edit]'); await p.waitForSelector('[data-k="1"]');
+  await p.$eval('[data-k="1"]', e => { e.value = 'Zeta'; e.dispatchEvent(new Event('input')); }); await wait(200);
+  t = await st(); assert.strictEqual(t.tasks[1].name, 'Zeta');
+  await click('[data-act=cal]'); await p.waitForSelector('.case.open');
+  assert.strictEqual(await label(), l0, 'renommage : le tour passé garde son libellé d\'origine');
   // historique et compteurs : pas d'erreur, Bravo (retirée) n'a plus de colonne, Alpha et Charlie gardent leur compte
   await click('[data-act=hist]'); await p.waitForSelector('.pbar'); await p.screenshot({ path: SHOT + '/ident-historique.png' });
   const hist = await p.$eval('#app', e => e.innerText);
-  assert.ok(/Alpha/.test(hist) && /Charlie/.test(hist), 'historique : options actuelles présentes');
+  assert.ok(/Zeta/.test(hist) && /Charlie/.test(hist) && /Bravo/.test(hist), 'historique : options actuelles et option retirée présentes');
   await click('[data-act=cal], [data-act=back]');
   // renommage : un tour passé suit le nouveau nom de la même option (même id)
   await p.waitForSelector('.case.open').catch(async () => { await click('[data-act=back]'); });
-  t = await st(); assert.strictEqual(t.tasks.find(k => k.name === 'Alpha').id, ids0[0], 'identité conservée après déplacement');
+  t = await st(); assert.strictEqual(t.tasks.find(k => k.name === 'Zeta').id, ids0[0], 'identité conservée après déplacement');
   // export puis import : ids et copies conservés
   const out = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('akiletour.v1')); const x = AkLogic.buildExport(s, [0], {}); const r = AkLogic.parseImport(JSON.stringify(x)); return r && (r.tours || r); });
   assert.ok(out && out.length === 1 && out[0].tasks.every(k => k.id) && out[0].history[0].topts.length === 3, 'export/import : ids et copies des options conservés');
