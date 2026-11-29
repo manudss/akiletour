@@ -4,7 +4,7 @@
   "description": "Prototype jetable : synchro Firebase par groupe (règles + essai sur émulateur). Ne touche pas à l'appli.",
   "scripts": {
     "essai": "firebase emulators:exec --only auth,firestore --project demo-akiletour \"node essai.mjs\"",
-    "essai-java": "firebase emulators:exec --only auth,firestore --project demo-akiletour \"javac -encoding UTF-8 -d out java/*.java && java -Dfile.encoding=UTF-8 -cp out EssaiJava\""
+    "essai-java": "firebase emulators:exec --only auth,firestore --project demo-akiletour \"javac -encoding UTF-8 -d out java/*.java && java -Dfile.encoding=UTF-8 -cp out app.akiletour.synctest.EssaiJava\""
   },
   "devDependencies": {
     "firebase-tools": "^13.35.1"

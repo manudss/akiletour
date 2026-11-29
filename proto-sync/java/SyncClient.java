@@ -1,3 +1,5 @@
+package app.akiletour.synctest;
+
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -19,8 +21,14 @@ public class SyncClient {
             try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); } }
         int s = c.getResponseCode();
         InputStream in = s >= 400 ? c.getErrorStream() : c.getInputStream();
-        String txt = in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        String txt = in == null ? "" : lire(in);
         return new String[] { String.valueOf(s), txt };
+    }
+
+    static String lire(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;
+        while ((n = in.read(b)) > 0) o.write(b, 0, n);
+        return new String(o.toByteArray(), StandardCharsets.UTF_8);
     }
 
     static String field(String json, String name) { Matcher m = Pattern.compile("\"" + name + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json); return m.find() ? m.group(1) : null; }

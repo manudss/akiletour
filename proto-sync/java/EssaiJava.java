@@ -1,12 +1,17 @@
+package app.akiletour.synctest;
+
 import java.util.concurrent.*;
 import java.util.*;
 
 public class EssaiJava {
+    public static void main(String[] a) throws Exception { System.exit(run("http://127.0.0.1:19099", "http://127.0.0.1:18080") ? 0 : 1); }
     static int ok = 0, ko = 0;
-    static void t(String nom, boolean c, String d) { if (c) { ok++; System.out.println("ok: " + nom); } else { ko++; System.out.println("ECHEC: " + nom + " " + d); } }
-    public static void main(String[] a) throws Exception {
+    static void p(String l) { System.out.println(l); try { Class.forName("android.util.Log").getMethod("i", String.class, String.class).invoke(null, "AKISYNC", l); } catch (Throwable x) { } }
+    static void t(String nom, boolean c, String d) { if (c) { ok++; p("ok: " + nom); } else { ko++; p("ECHEC: " + nom + " " + d); } }
+    public static boolean run(String authHost, String fsHost) throws Exception {
+        ok = 0; ko = 0;
         String P = "demo-akiletour";
-        String AUTH = "http://127.0.0.1:19099", FS = "http://127.0.0.1:18080/v1/projects/" + P + "/databases/(default)/documents";
+        String AUTH = authHost, FS = fsHost + "/v1/projects/" + P + "/databases/(default)/documents";
         // Préparation par le rôle propriétaire de l'émulateur (équivalent de la console) : amorce, groupe, organisateur, invitations, roue, accès.
         SyncClient org = new SyncClient(AUTH, FS, P); org.signUpAnonymous();
         String[] r;
@@ -39,7 +44,8 @@ public class EssaiJava {
         n = gagnant.toursApres("g1", "r1", 5);
         t("rafraîchissement sans nouveauté : 0 tour (requête vide)", n == 0, "" + n);
         ex.shutdown();
-        System.out.println(ok + " ok, " + ko + " échec");
-        System.out.println(ko == 0 ? "ESSAI JAVA OK" : "ESSAI JAVA : ECHEC");
+        p(ok + " ok, " + ko + " échec");
+        p(ko == 0 ? "ESSAI JAVA OK" : "ESSAI JAVA : ECHEC");
+        return ko == 0;
     }
 }
