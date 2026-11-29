@@ -14,3 +14,5 @@ Conditions vérifiées avant publication :
 Tant que `main` n'a pas l'appli, le workflow ne fait rien et reste vert. Sur une branche `feat/**` ou à la main, il fait une répétition complète sans rien publier (fichiers en artefact).
 
 La publication sur Google Play n'est pas automatique. bundletool ne remplace pas la Console Play.
+
+Une release par fusion : le job `plan` liste, dans l'ordre, tous les commits de main depuis la dernière release (jusqu'à 20) ; chacun est traité l'un après l'autre (porte PR + contrôles, build, publication), donc un passage regroupé ou remplacé par GitHub est rattrapé au passage suivant. Les numéros tiennent compte des tags, même si la release a été supprimée.
