@@ -15,4 +15,4 @@ Tant que `main` n'a pas l'appli, le workflow ne fait rien et reste vert. Sur une
 
 La publication sur Google Play n'est pas automatique. bundletool ne remplace pas la Console Play.
 
-Une release par fusion : le job `plan` liste, dans l'ordre, tous les commits de main depuis la dernière release (jusqu'à 20) ; chacun est traité l'un après l'autre (porte PR + contrôles, build, publication), donc un passage regroupé ou remplacé par GitHub est rattrapé au passage suivant. Les numéros tiennent compte des tags, même si la release a été supprimée.
+Une release par PR fusionnée (fusion ordinaire, squash ou rebase multi-commits : une seule release par PR). Le job `plan` (.github/scripts/release-plan.js, testé sur de vrais dépôts git jetables par release-plan.test.js) liste les PR fusionnées depuis la plus ancienne release v1.0, sans release (marqueur "Fusion PR #N" dans la release). Elles sont traitées dans l'ordre. Un échec arrête la suite : corriger puis relancer, ou étiqueter la PR `sans-release`. Première release : seulement la fusion la plus récente. Les numéros tiennent compte des tags.
