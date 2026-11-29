@@ -32,14 +32,22 @@ let reglesOrig = null;
 /* Connexion DevTools a la WebView d'UNE appli, par son pid (socket webview_devtools_remote_<pid>). */
 async function cdpPour(pkg, port) {
   let pid = '';
-  for (let i = 0; i < 45 && !pid; i++) { pid = sh('adb shell pidof ' + pkg + ' || true').split(/\s+/)[0]; if (!pid) await sleep(1); }
-  if (!pid) arret('processus introuvable : ' + pkg);
+  for (let i = 0; i < 45 && !pid; i++) {
+    pid = sh('adb shell pidof ' + pkg + ' || true').split(/\s+/)[0];
+    if (!pid) {
+      /* Relance avec preuve : un arriere-plan peut etre tue (memoire) ; la sortie du lanceur
+         et le tampon de plantage diront pourquoi le processus ne vient pas. */
+      if (i === 15 || i === 30) console.log('note: ' + pkg + ' absent a ' + i + ' s, relance ; lanceur : ' + sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 2>&1 | tail -3 || true').trim().slice(0, 200));
+      await sleep(1);
+    }
+  }
+  if (!pid) throw new Error('processus introuvable : ' + pkg + ' — crash recent : ' + sh('adb logcat -d -b crash -t 20 || true').slice(0, 800));
   let sock = '';
   for (let i = 0; i < 30 && !sock; i++) {
     sock = sh("adb shell cat /proc/net/unix | grep -o 'webview_devtools_remote_" + pid + "' | head -1 || true");
     if (!sock) await sleep(1);
   }
-  if (!sock) arret('WebView non pilotable (' + pkg + ', pid ' + pid + ')');
+  if (!sock) throw new Error('WebView non pilotable (' + pkg + ', pid ' + pid + ')');
   sh('adb forward tcp:' + port + ' localabstract:' + sock);
   let page = null;
   for (let i = 0; i < 40 && !page; i++) {
