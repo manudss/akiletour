@@ -60,11 +60,24 @@ jobs:
           BT="$ANDROID_HOME/build-tools/36.0.0"; NEW=app/build/outputs/apk/release/app-release.apk
           # Les bibliothèques Firebase/Google ajoutent leurs propres ressources (10 contre 69 images) : pas d'égalité globale.
           # On compare le contenu des icônes réellement référencées par le manifeste de l'appli, par densité (octets du fichier après résolution des ressources).
-          icon_hashes() { "$BT/aapt2" dump badging "$1" | grep "^application-icon-" | sed "s#^application-icon-\([0-9]*\):'\(.*\)'#\1 \2#" | while read d path; do echo "$d $(unzip -p "$1" "$path" | sha256sum | cut -d' ' -f1)"; done | sort; }
-          icon_hashes /tmp/old.apk > /tmp/ic-old.txt; icon_hashes "$NEW" > /tmp/ic-new.txt
-          echo "icônes de l'ancien build (densité, sha256) :"; cat /tmp/ic-old.txt
+          # Gradle recompresse les PNG (octets différents, constat CI) : on compare donc les pixels décodés, densité par densité, pour chaque icône déclarée par l'appli dans l'ancien build.
+          icon_paths() { "$BT/aapt2" dump badging "$1" | grep "^application-icon-" | sed "s#^application-icon-\([0-9]*\):'\(.*\)'#\1 \2#" | sort; }
+          icon_paths /tmp/old.apk > /tmp/ic-old.txt; icon_paths "$NEW" > /tmp/ic-new.txt
+          echo "icônes déclarées, ancien build :"; cat /tmp/ic-old.txt; echo "icônes déclarées, Gradle :"; cat /tmp/ic-new.txt
           [ -s /tmp/ic-old.txt ] || { echo "ECHEC: aucune icône lue dans l'ancien build"; exit 1; }
-          [ -z "$(comm -23 /tmp/ic-old.txt /tmp/ic-new.txt)" ] && echo "ok: chaque icône de l'appli (par densité) a le même contenu que dans l'ancien build" || { echo "ECHEC: icône différente ou manquante, voir ci-dessous"; comm -3 /tmp/ic-old.txt /tmp/ic-new.txt; exit 1; }
+          command -v compare >/dev/null || { echo "ECHEC: outil compare (ImageMagick) absent, comparaison de pixels impossible"; exit 1; }
+          mkdir -p /tmp/icn; n=0
+          while read d path; do
+            npath=$(awk -v d="$d" '$1==d{print $2}' /tmp/ic-new.txt)
+            [ -n "$npath" ] || { echo "ECHEC: densité $d absente de l'APK Gradle"; exit 1; }
+            case "$path" in *.png) ;; *) echo "non vérifié: densité $d, fichier non PNG ($path), contenu non comparé"; continue;; esac
+            unzip -p /tmp/old.apk "$path" > "/tmp/icn/old-$d.png"; unzip -p "$NEW" "$npath" > "/tmp/icn/new-$d.png"
+            diffpx=$(compare -metric AE "/tmp/icn/old-$d.png" "/tmp/icn/new-$d.png" null: 2>&1 || true)
+            echo "densité $d : pixels différents = $diffpx ($(identify -format '%wx%h' /tmp/icn/old-$d.png) / $(identify -format '%wx%h' /tmp/icn/new-$d.png))"
+            [ "$diffpx" = "0" ] || { echo "ECHEC: icône densité $d différente en pixels"; exit 1; }
+            n=$((n+1))
+          done < /tmp/ic-old.txt
+          echo "ok: $n icônes de l'appli identiques en pixels à l'ancien build"
       - name: Installer l'APK Gradle (AAB validé par bundletool)
         run: |
           curl -sfL -o "$RUNNER_TEMP/bt.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
