@@ -34,8 +34,12 @@ public class MainActivity extends Activity {
     }
 
     static volatile boolean demarre = false;
+    static String RK, RP, RA, RC; // mode vrai projet : transmis par l'intent, jamais dans le dépôt
+    static String GID = "g1";
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        RK = getIntent().getStringExtra("cle"); RP = getIntent().getStringExtra("projet"); RA = getIntent().getStringExtra("appid"); RC = getIntent().getStringExtra("code");
+        if (RK != null) { GID = "gsdk"; Log.i(T, "MODE VRAI PROJET " + RP); } else { Log.i(T, "MODE EMULATEUR"); }
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.loadDataWithBaseURL("file:///android_asset/", "<html><body><div id='x'>vide</div><script>window.onTour=function(s){document.getElementById('x').textContent=s;document.title=s;};</script></body></html>", "text/html", "utf-8", null);
@@ -49,11 +53,11 @@ public class MainActivity extends Activity {
     }
 
     FirebaseFirestore fs(String nom, String code) {
-        FirebaseOptions o = new FirebaseOptions.Builder().setProjectId("demo-akiletour").setApiKey("fake-key").setApplicationId("1:1:android:abc").build();
+        FirebaseOptions o = RK != null ? new FirebaseOptions.Builder().setProjectId(RP).setApiKey(RK).setApplicationId(RA).build() : new FirebaseOptions.Builder().setProjectId("demo-akiletour").setApiKey("fake-key").setApplicationId("1:1:android:abc").build();
         FirebaseApp app = FirebaseApp.initializeApp(this, o, nom);
-        FirebaseAuth.getInstance(app).useEmulator("10.0.2.2", 19099);
+        if (RK == null) FirebaseAuth.getInstance(app).useEmulator("10.0.2.2", 19099);
         FirebaseFirestore f = FirebaseFirestore.getInstance(app);
-        f.useEmulator("10.0.2.2", 18080);
+        if (RK == null) f.useEmulator("10.0.2.2", 18080);
         return f;
     }
 
@@ -72,9 +76,9 @@ public class MainActivity extends Activity {
         ok("deux utilisateurs anonymes via le SDK Auth", !ua.equals(ub), "");
 
         Timestamp future = new Timestamp(new Date(System.currentTimeMillis() + 3 * 86400000L));
-        DocumentReference g = fa.collection("groupes").document("g1");
+        DocumentReference g = fa.collection("groupes").document(GID);
         WriteBatch w = fa.batch();
-        w.set(fa.collection("installation").document("amorce"), m("code", "REMPLACER_PAR_LE_CODE_D_INSTALLATION"));
+        w.set(fa.collection("installation").document("amorce"), m("code", RK != null ? RC : "REMPLACER_PAR_LE_CODE_D_INSTALLATION"));
         w.set(g, m("nom", "Famille", "organisateur", ua));
         w.set(g.collection("membres").document(ua), m("nom", "Anne", "role", "organisateur", "code", "-"));
         wait(w.commit());
@@ -85,7 +89,7 @@ public class MainActivity extends Activity {
         wr.set(g.collection("roues").document("r1").collection("acces").document(ua), m("ok", true));
         wait(wr.commit());
 
-        DocumentReference gb = fb.collection("groupes").document("g1");
+        DocumentReference gb = fb.collection("groupes").document(GID);
         WriteBatch j = fb.batch();
         j.set(gb.collection("membres").document(ub), m("nom", "Bob", "role", "membre", "code", "INV1"));
         j.update(gb.collection("invitations").document("INV1"), m("utilise", true, "utilisePar", ub));
@@ -136,6 +140,19 @@ public class MainActivity extends Activity {
         wait(fa.enableNetwork());
         ok("réseau revenu : le tour 2 écrit hors ligne arrive chez B", l2.await(15, TimeUnit.SECONDS), "");
         wait(ecr);
+        // Conflit hors ligne : B écrit le tour 3 sans réseau, A l'écrit en ligne avant le retour de B.
+        wait(fb.disableNetwork());
+        com.google.android.gms.tasks.Task<Void> ecrB = gb.collection("roues").document("r1").collection("tours").document("3").set(m("numero", "3", "options", "Bob hors ligne", "auteur", ub));
+        wait(g.collection("roues").document("r1").collection("tours").document("3").set(m("numero", "3", "options", "Anne en ligne", "auteur", ua)));
+        wait(fb.enableNetwork());
+        boolean refus = false;
+        try { wait(ecrB); } catch (Exception e) {
+            Throwable c = e.getCause() != null ? e.getCause() : e;
+            refus = c instanceof FirebaseFirestoreException && ((FirebaseFirestoreException) c).getCode() == FirebaseFirestoreException.Code.PERMISSION_DENIED;
+        }
+        ok("conflit : l'écriture hors ligne de B sur le tour 3 déjà accepté est refusée (PERMISSION_DENIED)", refus, "");
+        com.google.firebase.firestore.DocumentSnapshot d3 = wait(gb.collection("roues").document("r1").collection("tours").document("3").get(com.google.firebase.firestore.Source.SERVER));
+        ok("conflit : B relit le résultat accepté (Anne en ligne)", "Anne en ligne".equals(d3.getString("options")), String.valueOf(d3.getString("options")));
         reg.remove();
 
         ok("données locales de l'appli inchangées après la synchro", locale.equals(loc.getString("donnees", "")), "");
