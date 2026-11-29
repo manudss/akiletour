@@ -137,6 +137,7 @@
     var n = +doc.numero;
     Object.keys(t.opened).forEach(function (k) { if (+k >= n && !t.opened[k].validated) delete t.opened[k]; });
     res.validated = true; res.syncSource = true;
+    if (doc.auteur) res.auteur = doc.auteur;
     t.opened[n] = res;
     t.history = t.history.filter(function (x) { return x.n !== n; });
     t.history.push(res);
@@ -322,6 +323,8 @@
   }
   function appliquerValidation(t, rr) {
     rr.validated = true; rr.syncSource = true;
+    /* Signature par l'auteur : l'historique local porte qui a validé, comme le document du groupe. */
+    rr.auteur = (window.AkSync && AkSync.uid ? AkSync.uid() : '') || (st.moi && st.moi.uid) || '';
     /* Déduplication par numéro : l'écoute live peut avoir déjà adopté notre propre écriture
        (instantané local de la transaction avant sa confirmation) — sans filtre, le tour
        gagnant apparaissait deux fois dans l'historique. */

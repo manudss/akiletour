@@ -233,7 +233,8 @@ public class SyncBridge {
     }
 
     private DocumentReference groupe(FirebaseFirestore f, String gid) { return f.collection("groupes").document(gid); }
-    private String uid() { FirebaseAuth au = auth(); return au != null && au.getCurrentUser() != null ? au.getCurrentUser().getUid() : ""; }
+    @android.webkit.JavascriptInterface
+    public String uid() { FirebaseAuth au = auth(); return au != null && au.getCurrentUser() != null ? au.getCurrentUser().getUid() : ""; }
 
     /* Test de santé : connexion, écriture/lecture de sa propre fiche, et refus attendus. */
     private String sante(FirebaseFirestore f, String gid) throws Exception {
