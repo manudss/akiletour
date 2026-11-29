@@ -119,20 +119,41 @@ public class SyncBridge {
         if (e != null) e.envoyer("window.__syncEvt&&window.__syncEvt(" + json + ")");
     }
 
+    /* Traduit une erreur en raison stable pour la page. Chaque niveau de cause est testé :
+       Tasks.await enveloppe dans ExecutionException, et FirebaseFirestoreException enveloppe
+       elle-même l'exception gRPC — dérouler jusqu'à la racine la raterait. */
     private static String codeErreur(Throwable t) {
-        while (t.getCause() != null && t.getCause() != t) t = t.getCause();
-        if (t instanceof FirebaseFirestoreException) {
-            switch (((FirebaseFirestoreException) t).getCode()) {
-                case PERMISSION_DENIED: return "refuse";
-                case ALREADY_EXISTS: return "existe";
-                case UNAVAILABLE: case DEADLINE_EXCEEDED: return "reseau";
-                case RESOURCE_EXHAUSTED: return "quota";
-                case NOT_FOUND: return "introuvable";
-                default: return "erreur";
+        for (Throwable r = t; r != null && r.getCause() != r; r = r.getCause()) {
+            if (r instanceof FirebaseFirestoreException) {
+                switch (((FirebaseFirestoreException) r).getCode()) {
+                    case PERMISSION_DENIED: return "refuse";
+                    case ALREADY_EXISTS: return "existe";
+                    case UNAVAILABLE: case DEADLINE_EXCEEDED: return "reseau";
+                    case RESOURCE_EXHAUSTED: return "quota";
+                    case NOT_FOUND: return "introuvable";
+                    case UNAUTHENTICATED: return "auth";
+                    default: return "erreur";
+                }
             }
+            if (r instanceof io.grpc.StatusException || r instanceof io.grpc.StatusRuntimeException) {
+                io.grpc.Status.Code c = r instanceof io.grpc.StatusException
+                    ? ((io.grpc.StatusException) r).getStatus().getCode()
+                    : ((io.grpc.StatusRuntimeException) r).getStatus().getCode();
+                switch (c) {
+                    case PERMISSION_DENIED: return "refuse";
+                    case ALREADY_EXISTS: return "existe";
+                    case UNAVAILABLE: case DEADLINE_EXCEEDED: return "reseau";
+                    case RESOURCE_EXHAUSTED: return "quota";
+                    case NOT_FOUND: return "introuvable";
+                    case UNAUTHENTICATED: return "auth";
+                    default: break;
+                }
+            }
+            if (r instanceof java.util.concurrent.TimeoutException) return "delai";
         }
         String m = String.valueOf(t.getMessage());
         if (m.contains("NETWORK") || m.contains("Unable to resolve host") || m.contains("UNAVAILABLE")) return "reseau";
+        if (m.contains("PERMISSION_DENIED")) return "refuse";
         return "erreur";
     }
     private static String detailErreur(Throwable t) {

@@ -122,7 +122,8 @@ async function diag() {
     if (!cli) continue;
     try { const t = await cli.evDouce(`document.body.innerText`, 10); console.log('diag ' + nom + ' : ' + JSON.stringify(String(t === undefined ? '<muet>' : t).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
   }
-  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge' | tail -30 || true")); } catch (e) { }
+  try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
+  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
 }
 
