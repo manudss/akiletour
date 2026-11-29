@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Déclarée à l'installation, mais aucune connexion ni initialisation Firebase avant que l'utilisateur active la synchro. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ajoutée par Google Play services, inutile ici (pas de service Google propriétaire utilisé) : retirée. -->
+    <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" tools:node="remove" />
     <application
         android:label="Akiletour?"
         android:icon="@mipmap/ic_launcher"

@@ -103,6 +103,10 @@ jobs:
             }
             core.setOutput('allowed', 'true'); core.setOutput('pr', String(pr.number));
             require('fs').writeFileSync(process.env.RUNNER_TEMP + '/pr-notes.txt', `PR #${pr.number}: ${pr.title}\n\n${(pr.body || '').slice(0, 3000)}`);
+      - name: Refuser de publier la branche synchro avec le build sans Gradle
+        if: steps.gate.outputs.allowed == 'true'
+        run: |
+          if [ -d app/src/gradle/java ]; then echo "ECHEC: cette branche contient la synchro Firebase, le build historique (sans Firebase) ne doit pas être publié. Publier seulement via le build Gradle."; exit 1; fi
       - name: Planifier une version unique
         id: version
         if: steps.gate.outputs.allowed == 'true'
