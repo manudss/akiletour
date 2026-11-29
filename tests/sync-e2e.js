@@ -198,8 +198,10 @@ async function diag() {
   await attend(cA, `(window.AkSync && AkSync.actif())`, 'groupe cree et synchro active', 60);
   ok(true, 'A : groupe « Famille » cree, synchro active (auth anonyme + ecritures reussies)');
   const uidA = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
-  console.log('preuve uid A : ' + uidA);
+  const uidANat = await cA.ev(`window.AndroidSync && AndroidSync.uid ? AndroidSync.uid() : ''`);
+  console.log('preuve uid A : cache=' + uidA + ' natif=' + uidANat);
   ok(typeof uidA === 'string' && uidA.length > 0, 'A : identite d\'installation lisible (uid d\'authentification)');
+  ok(uidANat === uidA, 'A : uid natif et uid cache concordent');
   await shot('01-groupe-cree.png', PKGA);
   await clic(cA, clicSel('[data-act="syinviter"]'), 'Inviter un proche');
   await attend(cA, `!!document.querySelector('#sy-invt') && document.querySelector('#sy-invt').value.length > 30`, 'invitation generee', 60);
@@ -221,8 +223,10 @@ async function diag() {
   await attend(cB, `(window.AkSync && AkSync.actif())`, 'B membre du groupe', 60);
   ok(true, 'B : inscription acceptee (invitation consommee cote serveur)');
   const uidB = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
-  console.log('preuve uid B : ' + uidB);
+  const uidBNat = await cB.ev(`window.AndroidSync && AndroidSync.uid ? AndroidSync.uid() : ''`);
+  console.log('preuve uid B : cache=' + uidB + ' natif=' + uidBNat);
   ok(typeof uidB === 'string' && uidB.length > 0, 'B : identite d\'installation lisible (uid d\'authentification)');
+  ok(uidBNat === uidB, 'B : uid natif et uid cache concordent');
   ok(uidA !== uidB, 'les deux installations ont des identites distinctes');
   await aller(cB, 'home');
 
@@ -360,8 +364,10 @@ async function diag() {
 
   const uidA2 = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
   const uidB2 = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
-  console.log('preuve uid en fin de banc — A : ' + uidA2 + ' ; B : ' + uidB2);
-  ok(uidA2 === uidA && uidB2 === uidB, 'identites d\'installation stables pendant tout le banc (aucune reauthentification)');
+  const uidA2Nat = await cA.ev(`window.AndroidSync && AndroidSync.uid ? AndroidSync.uid() : ''`);
+  const uidB2Nat = await cB.ev(`window.AndroidSync && AndroidSync.uid ? AndroidSync.uid() : ''`);
+  console.log('preuve uid en fin de banc — A : cache=' + uidA2 + ' natif=' + uidA2Nat + ' ; B : cache=' + uidB2 + ' natif=' + uidB2Nat);
+  ok(uidA2 === uidA && uidB2 === uidB && uidA2Nat === uidA && uidB2Nat === uidB, 'identites d\'installation stables pendant tout le banc, cache ET natif (aucune reauthentification)');
 
   const crash = sh('adb logcat -d -b crash -s AndroidRuntime:E || true');
   ok(!/FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(crash), 'aucun plantage des deux processus de l\'appli');
