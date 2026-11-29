@@ -3,7 +3,11 @@
    Partie 2 (APK déboguables v1 puis v2) : on pilote la vraie WebView par le protocole DevTools :
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
-const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
+const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 }).trim();
+const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
+process.on('uncaughtException', e => arret('exception non rattrapée : ' + (e && e.message || e)));
+process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const ok = (c, m) => { if (!c) { console.error('ECHEC: ' + m); process.exit(1); } console.log('ok: ' + m); };
 const note = m => console.log('non vérifié: ' + m);
@@ -29,16 +33,17 @@ async function cdp(soft) {
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;
   for (let i = 0; i < 30 && !page; i++) {
-    try { const list = await (await fetch('http://127.0.0.1:9222/json')).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
+    try { const list = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
     if (!page) await sleep(1);
   }
   if (!page) { if (soft) return null; console.error('ECHEC: page de la WebView introuvable (aucune page index.html pilotable après 30 s)'); process.exit(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  try { await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; setTimeout(() => rej(new Error('WebSocket DevTools non ouverte après 20 s')), 20000); }); }
+  catch (e) { try { ws.close(); } catch (x) { } if (soft) return null; arret(e.message); }
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
-    ev: expr => new Promise(res => { const i = ++id; wait[i] = m => res(m.result && m.result.result ? m.result.result.value : undefined); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
+    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)), 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
     close: () => ws.close()
   };
 }
