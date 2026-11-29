@@ -135,17 +135,23 @@ public class SyncBridge {
                     default: return "erreur";
                 }
             }
-            if (r instanceof io.grpc.StatusException || r instanceof io.grpc.StatusRuntimeException) {
-                io.grpc.Status.Code c = r instanceof io.grpc.StatusException
-                    ? ((io.grpc.StatusException) r).getStatus().getCode()
-                    : ((io.grpc.StatusRuntimeException) r).getStatus().getCode();
+            // io.grpc n'est pas une dépendance de compilation (transitif exécution via Firestore) :
+            // le statut est lu par introspection, sans lien direct avec les classes gRPC.
+            String cn = r.getClass().getName();
+            if (cn.equals("io.grpc.StatusException") || cn.equals("io.grpc.StatusRuntimeException")) {
+                String c = "";
+                try {
+                    Object st = r.getClass().getMethod("getStatus").invoke(r);
+                    Object code = st.getClass().getMethod("getCode").invoke(st);
+                    c = String.valueOf(code);
+                } catch (Exception ignore) { }
                 switch (c) {
-                    case PERMISSION_DENIED: return "refuse";
-                    case ALREADY_EXISTS: return "existe";
-                    case UNAVAILABLE: case DEADLINE_EXCEEDED: return "reseau";
-                    case RESOURCE_EXHAUSTED: return "quota";
-                    case NOT_FOUND: return "introuvable";
-                    case UNAUTHENTICATED: return "auth";
+                    case "PERMISSION_DENIED": return "refuse";
+                    case "ALREADY_EXISTS": return "existe";
+                    case "UNAVAILABLE": case "DEADLINE_EXCEEDED": return "reseau";
+                    case "RESOURCE_EXHAUSTED": return "quota";
+                    case "NOT_FOUND": return "introuvable";
+                    case "UNAUTHENTICATED": return "auth";
                     default: break;
                 }
             }
