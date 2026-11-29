@@ -89,6 +89,7 @@ const instrumenter = c => c.evDouce(`(function(){
   window.__synclog = window.__synclog || [];
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
+  if (window.AkSync && AkSync.valider && !AkSync.valider.__espion) { var v = AkSync.valider; AkSync.valider = function(t, rr){ cap('app', 'valider n=' + (rr && rr.n)); return v.apply(this, arguments); }; AkSync.valider.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8);
 
@@ -292,6 +293,10 @@ async function diag() {
      plusieurs secondes apres les assertions d'historique (ecoute plus rapide) : attendre
      qu'il ait navigue au calendrier avant de poursuivre. */
   await attend(cB, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier B (flux de validation termine)', 90);
+
+  const mesureDelai = c => c.ev(`JSON.stringify((window.__synclog||[]).filter(function(e){ return (e.k === 'app' && e.j.indexOf('valider') === 0) || (e.k === 'res' && e.j.indexOf('\"ok\":false') >= 0); }))`);
+  console.log('mesure reponses tardives A : ' + await mesureDelai(cA));
+  console.log('mesure reponses tardives B : ' + await mesureDelai(cB));
 
   /* Attribution exacte : le document officiel est relu COTE SERVEUR (REST de l'emulateur).
      Son auteur est, par construction du pont (auteur = uid du redacteur, impose par les

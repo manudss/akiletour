@@ -220,7 +220,17 @@
       var n = +doc.numero; presents[n] = true;
       var local = t.opened[n];
       if (!local || !local.validated) {
-        if (adopterTour(t, doc, true)) { change = true; A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » validée par ' + nomMembre(doc.auteur)); }
+        var mien = !!(doc.auteur && st.moi && doc.auteur === st.moi.uid);
+        if (adopterTour(t, doc, true)) {
+          change = true;
+          if (mien) { /* simple echo de ma propre ecriture en attente : appliquerValidation terminera */ }
+          else {
+            A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » validée par ' + nomMembre(doc.auteur));
+            /* Je validais cette meme case : le conflit est perdu, le resultat officiel est la —
+               terminer le flux sans attendre la promesse native (parfois longue a revenir). */
+            if (t.sync && t.sync.valEnCours === n) { delete t.sync.valEnCours; A().save(); A().go('cal', t.id); }
+          }
+        }
       } else {
         var distant = doc.options && doc.options.res;
         if (distant && canonJson(distant.assign) !== canonJson(local.assign)) {
@@ -298,7 +308,14 @@
     if (!st.actif || !st.groupe || !t.sync) { A().toast('Synchro inactive'); return; }
     var donnees = { res: rr, plan: t.plan };
     A().toast('Validation et synchronisation…');
+    t.sync.valEnCours = rr.n;
     appel('validerTour', { groupe: st.groupe.id, roue: t.sync.roue, numero: String(rr.n), options: donnees }).then(function (r) {
+      delete t.sync.valEnCours;
+      /* Entre-temps, l'ecoute a pu adopter le resultat officiel d'un autre membre (conflit
+         perdu) : le flux est deja termine pour l'utilisateur — ne rien rejouer par-dessus
+         (ni ecriture hors ligne, ni boite « valider en local », ni second toast). */
+      var o = t.opened[rr.n];
+      if (o && o.validated && o.auteur && o.auteur !== (st.moi && st.moi.uid)) { A().save(); A().render(); return; }
       if (r.ok) {
         appliquerValidation(t, rr);
         A().toast('Tour validé et synchronisé');
