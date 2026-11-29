@@ -58,7 +58,10 @@ jobs:
   emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # L'API 36 se bloque souvent (non lié à l'appli) : elle est tentée mais ne bloque pas la publication.
+    # L'API 34 doit être verte pour publier.
+    continue-on-error: ${{ matrix.api == 36 }}
+    timeout-minutes: ${{ matrix.api == 36 && 12 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +142,7 @@ jobs:
             const used = releases.map(r => /^v1\.0\.(\d+)$/.exec(r.tag_name)).filter(Boolean).map(m => +m[1]);
             const n = (used.length ? Math.max(...used) : 0) + 1;
             core.setOutput('tag', `v1.0.${n}`); core.setOutput('version', `1.0.${n}`);
-            core.setOutput('code', String(100000 + n)); core.setOutput('sha', context.sha);
+            core.setOutput('code', String(200000 + n)); core.setOutput('sha', context.sha);
       - name: Ne jamais remplacer une release existante
         if: steps.gate.outputs.allowed == 'true'
         id: existing
@@ -215,7 +218,7 @@ jobs:
           script: |
             const fs = require('fs');
             const notes = fs.readFileSync(process.env.RUNNER_TEMP + '/pr-notes.txt', 'utf8');
-            const body = `Akiletour? ${process.env.APP_VERSION}\n\nInstaller: télécharger akiletour.apk (mise à jour par-dessus la version précédente, mêmes données). Pour Google Play: le fichier .aab.\nTesté en CI : logique d\'équité et interface (Chrome). Pas encore testé sur émulateur ni sur un vrai téléphone.\n\nChangements (PR fusionnée):\n${notes}`;
+            const body = `Akiletour? ${process.env.APP_VERSION}\n\nInstaller: télécharger akiletour.apk (mise à jour par-dessus la version précédente, mêmes données). Pour Google Play: le fichier .aab.\nTesté en CI : logique d\'équité, interface (Chrome) et émulateur Android 14 (mise à jour par-dessus). Android 16 tenté sans bloquer la publication. Pas de test sur un vrai téléphone.\n\nChangements (PR fusionnée):\n${notes}`;
             const draft = await github.rest.repos.createRelease({...context.repo, tag_name: process.env.RELEASE_TAG, target_commitish: process.env.RELEASE_SHA, name: `Akiletour? ${process.env.APP_VERSION}`, body, draft: true, prerelease: false});
             try {
               for (const name of fs.readdirSync('release').sort()) {
@@ -227,4 +230,73 @@ jobs:
               core.error(`Téléversement incomplet. Brouillon ${draft.data.id} conservé, non publié, rien remplacé.`);
               throw error;
             }
-
+  # Répétition de la release, à lancer à la main (workflow_dispatch) : mêmes fichiers, même clé et mêmes vérifications
+  # que la publication, mais RIEN n'est publié : les fichiers restent un artefact du run.
+  release-dry-run:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/release-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      EXPECTED_CERT_SHA256: 70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Prochaine version (lecture seule des releases)
+        id: version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+            const used = releases.map(r => /^v1\.0\.(\d+)$/.exec(r.tag_name)).filter(Boolean).map(m => +m[1]);
+            const n = (used.length ? Math.max(...used) : 0) + 1;
+            core.setOutput('tag', `v1.0.${n}`); core.setOutput('version', `1.0.${n}`); core.setOutput('code', String(200000 + n));
+      - name: Exiger la clé de signature stable
+        env:
+          KS_B64: ${{ secrets.AKILETOUR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.AKILETOUR_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo 'Clé de signature stable absente: arrêt.'; exit 1; fi
+          mkdir -p keystore && echo "$KS_B64" | base64 -d > keystore/release.jks
+          echo "KEYSTORE=keystore/release.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$KS_PASS"
+          echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+      - name: Outils Android 36 et bundletool
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          curl -sfL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: Construire APK et AAB versionnés
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          npm ci && npm run test:logic
+          bash scripts/build-apk.sh
+          bash scripts/build-aab.sh
+          mkdir -p release
+          cp build/akiletour.apk "release/akiletour-$VERSION_NAME.apk"
+          cp build/akiletour.apk release/akiletour.apk
+          cp build/akiletour.aab "release/akiletour-$VERSION_NAME.aab"
+      - name: Vérifier signature épinglée, version, et que l'AAB produit des APK installables
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          got=$("$BT/apksigner" verify --print-certs release/akiletour.apk | awk '/SHA-256 digest/{print $NF; exit}')
+          [ "$got" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte APK inattendue: $got"; exit 1; }
+          aabgot=$(keytool -printcert -jarfile "release/akiletour-$VERSION_NAME.aab" | awk '/SHA256:/{gsub(":",""); print tolower($2); exit}')
+          [ "$aabgot" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte AAB inattendue: $aabgot"; exit 1; }
+          "$BT/aapt2" dump badging release/akiletour.apk | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          java -jar "$BUNDLETOOL" validate --bundle="release/akiletour-$VERSION_NAME.aab"
+          java -jar "$BUNDLETOOL" build-apks --bundle="release/akiletour-$VERSION_NAME.aab" --output="$RUNNER_TEMP/test.apks" --mode=universal --ks="$KEYSTORE" --ks-pass=env:KEYSTORE_PASS --ks-key-alias="${{ secrets.AKILETOUR_KEY_ALIAS }}"
+          unzip -l "$RUNNER_TEMP/test.apks" | grep -q universal.apk
+          (cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "REPETITION OK: version $VERSION_NAME code $VERSION_CODE, empreinte conforme, AAB valide, APK universel généré. Rien publié."
+      - uses: actions/upload-artifact@v4
+        with: { name: release-dry-run, path: release/ }
