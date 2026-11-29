@@ -304,7 +304,11 @@ async function diag() {
      dans les deux historiques doit lui etre egal. */
   const gid = await cA.ev(`window.AkSync._etat().groupe.id`);
   const rid = await cA.ev(`window.__akApp.getState().tours[0].sync.roue`);
-  const docOff = await (await fetch('http://127.0.0.1:18080/emulator/v1/projects/demo-akiletour/databases/(default)/documents/groupes/' + gid + '/roues/' + rid + '/tours/0')).json();
+  const urlDoc = 'http://127.0.0.1:18080/v1/projects/demo-akiletour/databases/(default)/documents/groupes/' + gid + '/roues/' + rid + '/tours/0';
+  const repDoc = await fetch(urlDoc);
+  const txtDoc = await repDoc.text();
+  if (!repDoc.ok) throw new Error('lecture du document officiel impossible : ' + repDoc.status + ' ' + txtDoc.slice(0, 120) + ' (url: ' + urlDoc + ')');
+  const docOff = JSON.parse(txtDoc);
   const auteurServeur = docOff.fields && docOff.fields.auteur && docOff.fields.auteur.stringValue || '';
   console.log('preuve document officiel (serveur) : auteur=' + auteurServeur + ' ; uid gagnant attendu parmi A/B ci-dessus');
   ok(auteurServeur.length > 0, 'conflit : le document officiel existe cote serveur et est signe');
