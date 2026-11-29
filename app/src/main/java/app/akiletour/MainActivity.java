@@ -89,7 +89,11 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setTextZoom(100);
         web.addJavascriptInterface(new Bridge(), "Android");
-        web.addJavascriptInterface(new SyncBridge(this), "AndroidSync");
+        SyncBridge pont = new SyncBridge(this);
+        pont.setEmetteur(new SyncBridge.Emetteur() {
+            public void envoyer(final String js) { web.post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } }); }
+        });
+        web.addJavascriptInterface(pont, "AndroidSync");
         web.setWebViewClient(new WebViewClient());
         /* Android 15+ (cible 35 et plus) dessine l'application sous les barres système :
            on réserve la place des barres, de l'encoche et du clavier avec un conteneur crème. */

@@ -1,0 +1,8 @@
+{
+  "name": "akiletour-sync-ci",
+  "private": true,
+  "description": "Essais CI de la synchro par groupe (règles canoniques sur émulateur Firebase).",
+  "devDependencies": {
+    "firebase-tools": "^13.35.1"
+  }
+}

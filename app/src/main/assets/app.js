@@ -91,7 +91,7 @@
       opened: {}, plan: null, history: []
     };
   }
-  function go(name, id) { if (view.name === 'edit' && tour()) { mergeKnown(tour()); save(); } view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
+  function go(name, id) { if (view.name === 'edit' && tour()) { mergeKnown(tour()); save(); if (window.AkSync) AkSync.majRoue(tour()); } view = { name: name, id: id }; render(); window.scrollTo(0, 0); }
   window.__back = function () {
     if ($dlg.innerHTML) { closeDlg(); return true; }
     if (view.name === 'home') return false;
@@ -116,9 +116,10 @@
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
       h += '<button class="card" style="background:' + mix(th[1], '#ffffff', 0.78) + ';color:' + mix(th[1], '#000000', 0.62) + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30, mix(th[1], '#000000', 0.55)) + '</span><span><b>' + esc(t.name) + '</b><small>' +
-        t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
+        t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + (window.AkSync ? AkSync.badge(t) : '') + '</small></span></button>';
     });
     h += '<button class="fab" data-act="new">+ Nouvelle roue</button>';
+    if (window.AkSync) h += '<button class="fab sec" data-act="sync">Synchronisation</button>';
     h += '<div class="row" style="margin-top:14px"><button class="sec" data-act="help">Comment ça marche</button><button class="sec" data-act="privacy">Confidentialité</button></div>';
     $app.innerHTML = h;
   }
@@ -143,7 +144,9 @@
       return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Option ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
     }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une option</button>';
     h += '<p class="note">' + planText(t) + '</p>';
-    h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
+    h += '<button class="fab" data-act="cal">Voir le calendrier</button>';
+    if (window.AkSync) h += AkSync.partageSection(t);
+    h += '<button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
     var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); cs.value = t.cases; save(); };
@@ -401,8 +404,12 @@
       '<p style="margin:0"><b>Exporter / importer</b> : en haut de l\'accueil. Vous choisissez les roues à exporter. « Complet » contient tout (noms, historique). « Modèle » n\'a pas d\'historique et propose d\'anonymiser les prénoms (« Personne 1 », « Personne 2 »…, case cochée par défaut). L\'import ajoute des roues sans effacer les vôtres, après une copie de sécurité que vous pouvez restaurer.</p></div>', [{ label: 'Fermer', cls: 'sec' }]);
   }
   function privacyDialog() {
+    var avecSync = window.AkSync && AkSync.disponible();
     dialog('Confidentialité', '<div class="note" style="margin:0;line-height:1.45">' +
-      '<p style="margin:0 0 8px"><b>Tout reste sur votre appareil.</b> Vos roues, prénoms, options et historiques sont enregistrés uniquement dans l\'appli, sur votre téléphone. L\'appli n\'a pas l\'autorisation d\'accéder à Internet : elle ne peut rien envoyer à un serveur.</p>' +
+      (avecSync
+        ? '<p style="margin:0 0 8px"><b>Tout reste sur votre appareil tant que la synchro n\'est pas activée.</b> Vos roues, prénoms, options et historiques sont enregistrés dans l\'appli, sur votre téléphone. Cette version déclare l\'accès à Internet pour la synchro facultative : tant que vous ne l\'activez pas (écran Synchronisation), l\'appli ne l\'utilise pas et n\'envoie rien.</p>' +
+          '<p style="margin:0 0 8px"><b>Si vous activez la synchro</b> : l\'appli se connecte de façon anonyme au projet Firebase (Google) créé par l\'organisateur de votre groupe, et y enregistre ce qui est partagé : noms des roues et des options, prénoms des personnes des roues partagées, tours validés. L\'organisateur du projet peut lire ces données dans sa console. Il n\'y a pas de chiffrement de bout en bout. Désactiver la synchro arrête tout envoi ; ce que votre téléphone a déjà reçu reste chez vous.</p>'
+        : '<p style="margin:0 0 8px"><b>Tout reste sur votre appareil.</b> Vos roues, prénoms, options et historiques sont enregistrés uniquement dans l\'appli, sur votre téléphone. L\'appli n\'a pas l\'autorisation d\'accéder à Internet : elle ne peut rien envoyer à un serveur.</p>') +
       '<p style="margin:0 0 8px"><b>Pas de compte, pas de publicité, pas de mesure d\'audience.</b> L\'appli ne demande aucune autorisation (ni contacts, ni photos, ni position).</p>' +
       '<p style="margin:0 0 8px"><b>Export</b> : c\'est du texte que vous copiez ou partagez vous-même, avec l\'appli de votre choix. Ce que vous envoyez est alors lisible par son destinataire. L\'option « Modèle » propose de remplacer les prénoms par « Personne 1 »… (case cochée par défaut, vous pouvez la décocher). Les noms des roues et des options et les textes que vous avez écrits ne sont jamais remplacés : relisez avant de partager. Le texte copié passe par le presse-papiers du téléphone.</p>' +
       '<p style="margin:0 0 8px"><b>Prénoms suggérés</b> : l\'appli garde sur l\'appareil la liste des prénoms déjà saisis, pour les proposer la fois suivante. Elle n\'est jamais exportée.</p>' +
@@ -468,6 +475,7 @@
   function toast(msg) { var d = document.createElement('div'); d.setAttribute('role', 'status'); d.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#004d52;color:#fff;padding:10px 16px;border-radius:20px;z-index:20'; d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 1800); }
 
   function render() {
+    if (view.name === 'sync' && window.AkSync) { AkSync.render(); return; }
     if (view.name === 'home') renderHome(); else if (!tour()) { view = { name: 'home' }; renderHome(); }
     else if (view.name === 'edit') renderEdit(); else if (view.name === 'cal') renderCal();
     else if (view.name === 'wheel') renderWheel(); else if (view.name === 'hist') renderHist();
@@ -483,6 +491,8 @@
     else if (a === 'io') ioDialog();
     else if (a === 'help') helpDialog();
     else if (a === 'privacy') privacyDialog();
+    else if (a === 'sync' && window.AkSync) go('sync');
+    else if (a.slice(0, 2) === 'sy' && window.AkSync) AkSync.action(a, el, t);
     else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
     else if (a === 'edit') go('edit', view.id);
     else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des options'); return; } go('cal', view.id); }
@@ -507,14 +517,27 @@
     }
     else if (a === 'abs') { var r = t.opened[view.n], p = el.getAttribute('data-p'), k = r.absent.indexOf(p); if (k >= 0) r.absent.splice(k, 1); else r.absent.push(p); redraw(t, r); save(); view.anim = 'respin'; renderWheel(); }
     else if (a === 'valid') {
-      var rr = t.opened[view.n]; rr.validated = true;
+      var rr = t.opened[view.n];
+      if (t.sync && !t.sync.retire && window.AkSync && AkSync.actif()) { AkSync.valider(t, rr); return; }
+      rr.validated = true;
       t.history.push(rr); save(); go('cal', t.id); toast('Tour validé');
     }
     else if (a === 'hist') go('hist', t.id);
-    else if (a === 'undo') confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
-      var n = Object.keys(t.opened).length - 1, r = t.opened[n];
-      t.plan = r.planBefore; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
-    });
+    else if (a === 'undo') {
+      if (t.sync && !t.sync.retire && window.AkSync && !AkSync.annulationPossible(t)) { toast('Roue synchronisée : seul son propriétaire peut annuler un tour'); return; }
+      confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
+        var n = Object.keys(t.opened).length - 1, r = t.opened[n];
+        var enlever = function () {
+          t.plan = r.planBefore; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
+        };
+        if (t.sync && !t.sync.retire && window.AkSync && AkSync.actif()) {
+          AkSync.retirerTourGroupe(t, n).then(function (ok) {
+            if (ok && ok.ok) { enlever(); toast('Tour annulé, retrait synchronisé'); }
+            else toast('Retrait synchronisé impossible : rien n\'a été annulé');
+          });
+        } else enlever();
+      });
+    }
     else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });
   });
 
@@ -530,5 +553,11 @@
   document.addEventListener('focusin', function () { if (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) > 0) keepVisible(); });
 
   load(); render();
+  if (window.AkSync) AkSync.init();
   window.__ak = { state: function () { return state; }, view: function () { return view; } };
+  window.__akApp = {
+    getState: function () { return state; }, save: save, uid: uid, go: go, render: render, toast: toast,
+    dialog: dialog, closeDlg: closeDlg, confirmBox: confirmBox, copyText: copyText, shareText: shareText,
+    setApp: function (h) { $app.innerHTML = h; }
+  };
 })();
