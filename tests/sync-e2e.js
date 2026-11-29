@@ -144,7 +144,15 @@ async function diag() {
   // Gels WebView : distinguer boucle active (applicatif) et renderer bloqué à l'arrêt (environnement).
   try { console.log('diag top :\n' + sh('adb shell top -b -n 2 -d 2 -m 15 | grep -E "akiletour|PID|zygote" || true')); } catch (e) { }
   try { console.log('diag etats :\n' + sh("adb shell ps -A -o PID,STAT,NAME | grep -E 'akiletour|webview' || true")); } catch (e) { }
-  try { console.log('diag anr :\n' + sh('adb shell cat /data/anr/traces.txt 2>/dev/null | tail -60 || true')); } catch (e) { }
+  // Piles du fil principal : l'APK est deboguable, run-as peut signaler le processus (SIGQUIT -> vidage ART).
+  try {
+    for (const P of [PKGA, PKGB]) {
+      const pid = sh('adb shell pidof ' + P + ' || true').trim();
+      if (pid) sh('adb shell run-as ' + P + ' kill -3 ' + pid + ' 2>/dev/null || true');
+    }
+    sh('sleep 3 || true');
+    console.log('diag piles (tentative) :\n' + sh('adb shell cat /data/anr/traces.txt 2>/dev/null | tail -120 || true'));
+  } catch (e) { }
 }
 
 (async () => {
