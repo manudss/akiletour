@@ -19,7 +19,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/res-compiled" "$OUT/dex"
   ${DEBUGGABLE:+--debug-mode} --min-sdk-version 24 --target-sdk-version "$API" --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
   --java "$OUT/gen" "$OUT/res-compiled"/*.flat
 javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath "$PLAT" -d "$OUT/classes" \
-  $(find app/src/main/java "$OUT/gen" -name '*.java')
+  $(find app/src/main/java app/src/legacy/java "$OUT/gen" -name '*.java')
 "$BT/d8" --lib "$PLAT" --min-api 24 --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && zip -q -j ../unsigned.apk classes.dex)

@@ -15,6 +15,7 @@ android {
         versionName vName
     }
     sourceSets.main.manifest.srcFile 'src/gradle/AndroidManifest.xml'
+    sourceSets.main.java.srcDir 'src/gradle/java'
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
