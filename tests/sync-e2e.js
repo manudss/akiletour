@@ -254,7 +254,7 @@ async function diag() {
   /* L'assertion métier porte sur le CONTENU des historiques, pas sur l'ordre de sérialisation
      des clés : la copie adoptée transite par Firestore/Java, qui ne conserve pas l'ordre
      d'insertion. Comparaison canonique (clés triées récursivement), preuves imprimées au vert. */
-  const canon = x => JSON.stringify(JSON.parse(x), (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
+  const { canon } = require('./canonique.js');
   if (hA !== hB && canon(hA) === canon(hB)) console.log('note: historiques identiques au contenu, ordre des clés seul différent (transit Firestore)');
   ok(canon(hA) === canon(hB), 'conflit : un seul tour retenu, historiques identiques des deux cotes (premier gagnant)');
   console.log('preuve hA : ' + String(hA).slice(0, 500));

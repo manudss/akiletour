@@ -8,7 +8,7 @@
     "test:logic": "node --test tests/logic.test.js",
     "test:ui": "node tests/ui.test.js",
     "build:apk": "bash scripts/build-apk.sh",
-    "test:secrets": "node --test tests/sync-secrets.test.js"
+    "test:secrets": "node --test tests/sync-secrets.test.js tests/canonique.test.js"
   },
   "devDependencies": {
     "puppeteer-core": "^22.15.0"
