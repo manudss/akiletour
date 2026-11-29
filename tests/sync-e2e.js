@@ -30,14 +30,18 @@ const REGLES = 'sync/firestore.rules';
 let reglesOrig = null;
 
 /* Connexion DevTools a la WebView d'UNE appli, par son pid (socket webview_devtools_remote_<pid>). */
-async function cdpPour(pkg, port) {
+/* relance : reservee aux fenetres de PREPARATION (amorcage, mise au premier plan avant
+   jointure). Pendant les phases de preuve (continuite live, concurrence, revocation),
+   vivant() reconnecte sans relances internes — une mort y est un constat, pas un relancer. */
+async function cdpPour(pkg, port, relance) {
   let pid = '';
   for (let i = 0; i < 45 && !pid; i++) {
     pid = sh('adb shell pidof ' + pkg + ' || true').split(/\s+/)[0];
     if (!pid) {
-      /* Relance avec preuve : un arriere-plan peut etre tue (memoire) ; la sortie du lanceur
-         et le tampon de plantage diront pourquoi le processus ne vient pas. */
-      if (i === 15 || i === 30) console.log('note: ' + pkg + ' absent a ' + i + ' s, relance ; lanceur : ' + sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 2>&1 | tail -3 || true').trim().slice(0, 200));
+      if (relance && (i === 15 || i === 30)) {
+        console.log('note: ' + pkg + ' absent a ' + i + ' s — crash recent : ' + sh('adb logcat -d -b crash -t 10 || true').trim().slice(0, 400));
+        console.log('note: relance de ' + pkg + ' ; lanceur : ' + sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 2>&1 | tail -3 || true').trim().slice(0, 200));
+      }
       await sleep(1);
     }
   }
@@ -106,7 +110,7 @@ async function vivant(cli, pkg, port) {
   if (cli) { const v = await cli.evDouce('1+1', 6); if (v === 2) return cli; console.log('note: ' + pkg + ' ne repondait plus, reconnexion du pilotage'); }
   try { cli && cli.close(); } catch (e) { }
   avantPlan(pkg); await sleep(3);
-  return cdpPour(pkg, port);
+  return cdpPour(pkg, port, false);
 }
 /* Capture d'ecran reelle du premier plan (artefact e2e-out). */
 const shb = c => execSync(c, { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' });
@@ -174,15 +178,15 @@ async function diag() {
 
   /* ---- Amorcage des deux telephones ---- */
   avantPlan(PKGA); await sleep(8);
-  cA = await cdpPour(PKGA, 9222);
+  cA = await cdpPour(PKGA, 9222, true);
   await semer(cA, etatA); cA.close();
   avantPlan(PKGB); await sleep(8);
-  cB = await cdpPour(PKGB, 9223);
+  cB = await cdpPour(PKGB, 9223, true);
   await semer(cB, etatVide); cB.close();
 
   /* ---- A : creation guidee du groupe ---- */
   avantPlan(PKGA); await sleep(2);
-  cA = await cdpPour(PKGA, 9222);
+  cA = await cdpPour(PKGA, 9222, true);
   await instrumenter(cA);
   await attend(cA, `${corps}.includes('Taches')`, 'roue « Taches » visible');
   ok(true, 'A : roue locale « Taches » affichee');
@@ -220,7 +224,7 @@ async function diag() {
 
   /* ---- B : rejoint avec le bloc, A restant ouvert ---- */
   avantPlan(PKGB); await sleep(2);
-  cB = await cdpPour(PKGB, 9223);
+  cB = await cdpPour(PKGB, 9223, true);
   await instrumenter(cB);
   await clic(cB, clicSel('[data-act="sync"]'), 'Synchronisation (B)');
   await attend(cB, `${corps}.includes('Rejoindre')`, 'ecran synchro (B)');
