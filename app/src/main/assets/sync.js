@@ -41,10 +41,14 @@
   /* ---- Codes aléatoires (invitations, installation) : 20 signes, alphabet sans confusion ---- */
   var ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
   function codeAleatoire(n) {
-    var b = new Uint8Array(n);
-    (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(b) : b.map(function () { return Math.random() * 256; }));
+    /* 248 = 8 x 31 : on ignore les octets au-dela pour un tirage uniforme dans l'alphabet. */
     var s = '';
-    for (var i = 0; i < n; i++) s += ALPHA[b[i] & 31];
+    while (s.length < n) {
+      var b = new Uint8Array(n);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+      else for (var j = 0; j < b.length; j++) b[j] = Math.floor(Math.random() * 256);
+      for (var i = 0; i < b.length && s.length < n; i++) if (b[i] < 248) s += ALPHA[b[i] % ALPHA.length];
+    }
     return s;
   }
 
