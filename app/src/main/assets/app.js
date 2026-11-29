@@ -421,9 +421,9 @@
       defs += '<path id="arc' + gi + '" d="' + arc + '"/>';
       outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ink(col) + '" text-anchor="middle"><textPath href="#arc' + gi + '" startOffset="50%">' + esc(name) + '</textPath></text>';
     });
-    return '<svg class="wheel" viewBox="-206 -208 412 424" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return esc((res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name); }).join(' ; ') + '"><defs>' + defs + '<filter id="wsh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter><radialGradient id="wgr" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient></defs>' +
+    return '<svg class="wheel" viewBox="-206 -208 412 424" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return esc((res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name); }).join(' ; ') + '"><defs>' + defs + '<filter id="wsh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter><filter id="wsh2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter><radialGradient id="wgr" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient></defs>' +
       '<circle class="wsh" r="192" cy="11" fill="#000" opacity=".3" filter="url(#wsh)"/>' +
-      '<g class="spin" id="spin">' + outer + '</g>' + inner + '<circle r="192" fill="url(#wgr)" pointer-events="none"/>' +
+      '<g class="spin" id="spin">' + outer + '</g>' + '<circle class="wsh2" r="150" cy="8" fill="#000" opacity=".5" filter="url(#wsh2)" pointer-events="none"/>' + inner + '<circle r="192" fill="url(#wgr)" pointer-events="none"/>' +
       '<circle r="24" fill="#004d52" stroke="#fff" stroke-width="3"/><path d="M-9 -26 L9 -26 L0 -14 Z" fill="#ffb300" stroke="#004d52" transform="translate(0 -170)"/></svg>';
   }
   /* Après la rotation, les personnes apparaissent l'une après l'autre, vite (70 ms d'écart). */
@@ -445,7 +445,7 @@
     var t = tour(), res = t.opened[view.n], th = theme(t), mode = view.anim; view.anim = false;
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>' + caseLabel(t, res.n) + '</h1></div>';
     var empty = !res.slots.length;
-    if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (isDates(t) ? +L.addDays(calStart(t), res.n).slice(8) : res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
+    if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in" style="background:' + th[2] + '">' + surprise(t, res.n) + '</div><div class="door">' + (isDates(t) ? +L.addDays(calStart(t), res.n).slice(8) : res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
     else h += '<div id="wheelbox">' + (empty ? '<p class="note">Tout le monde est absent : pas de roue pour ce tour.</p>' : wheelSvg(t, res)) + '</div>';
     h += '<div id="after"' + (mode === 'open' ? ' style="visibility:hidden"' : '') + '><ul class="list' + (mode === 'open' || mode === 'respin' ? ' stag' : '') + '" id="assign">' + t.people.map(function (p) {
       if (!res.assign[p.id]) return '';
