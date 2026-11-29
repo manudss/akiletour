@@ -89,7 +89,7 @@ const instrumenter = c => c.evDouce(`(function(){
   window.__synclog = window.__synclog || [];
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
-  if (window.AkSync && AkSync.appel && !AkSync.appel.__espion) { var p = AkSync.appel.bind(AkSync); AkSync.appel = function(cb, action, params){ cap('app', cb + ' ' + action); return p(cb, action, params); }; AkSync.appel.__espion = true; }
+  if (window.AndroidSync && AndroidSync.appel && !AndroidSync.appel.__espion) { var p = AndroidSync.appel.bind(AndroidSync); AndroidSync.appel = function(cb, action, params){ cap('app', cb + ' ' + action); return p(cb, action, params); }; AndroidSync.appel.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8);
 
