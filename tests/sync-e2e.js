@@ -4,12 +4,16 @@
    DevTools (webview_devtools_remote_<pid>, un port local par appli).
    Sequence : A cree le groupe (guide, regles generees rechargees a chaud), invite ; B rejoint ;
    A partage une roue ; B la recoit EN DIRECT, ecran d'accueil reste ouvert ; conflit de validation
-   simultanee (premier gagnant, adoption identique des deux cotes) ; reception en direct chez A,
-   calendrier ouvert ; revocation de B par A (organisateur) : l'ecriture de B est refusee visiblement,
+   simultanee (premier gagnant, adoption identique des deux cotes, attribution relue cote serveur) ;
+   reception en direct chez A, calendrier ouvert ; HORS LIGNE (coupure reelle de l'emulateur,
+   symetrique — les deux applis partagent la radio) : B valide, l'ecriture part en file, A ne
+   recoit rien pendant la coupure, le tour est synchronise au retour du reseau sans doublon ;
+   REPRISE apres mort de processus : B tue puis relance, synchro reactivee d'elle-meme, meme
+   identite, reception en direct du tour suivant (comportement distinct de la continuite) ;
+   revocation de B par A (organisateur) : l'ecriture de B est refusee visiblement,
    ses donnees locales sont conservees, et il ne recoit plus rien.
-   Hors ligne : NON VERIFIE ici — les deux applis partagent la radio du meme emulateur (pas de
-   coupure asymetrique possible), l'emulateur Firestore est en memoire (un redemarrage perdrait le
-   groupe) et la detection de coupure par le SDK est trop lente et non deterministe pour ce banc.
+   Limites connues : la coupure est symetrique (pas de coupure d'un seul client) et l'emulateur
+   Firestore est en memoire (un redemarrage perdrait le groupe).
    Succes = ligne finale « Sync e2e OK » et zero ECHEC. */
 const { execSync } = require('child_process'), fs = require('fs');
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' }).trim();
@@ -354,6 +358,57 @@ async function diag() {
   await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B apres son second tour (flux termine)', 90);
   await shot('05-a-calendrier-direct.png', PKGA);
 
+  /* ---- Hors ligne : B valide sans reseau ; l'ecriture part en file et se synchronise
+     au retour du reseau. Coupure REELLE de l'emulateur (wifi + donnees) : les ecoutes
+     des deux clients tombent, leur retablissement fait partie de la qualification. ---- */
+  sh('adb shell svc wifi disable; adb shell svc data disable');
+  console.log('note: reseau de l\'emulateur coupe (wifi + donnees mobiles)');
+  await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B (case 3, hors ligne)');
+  await clic(cB, CASE(2), 'case 3 (B, hors ligne)');
+  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez B (hors ligne)');
+  await clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B, hors ligne)');
+  await attend(cB, `${NBHIST} === 3`, 'tour valide localement chez B (ecriture en file)', 120);
+  ok(true, 'hors ligne : B valide localement, sans plantage ni blocage (transaction en echec, ecriture mise en file)');
+  ok((await cB.ev(`(window.__akApp.getState().tours[0].history[2]||{}).syncAttente === true`)) === true, 'hors ligne : le tour est marque en attente de synchronisation chez B (visible dans l\'etat)');
+  await sleep(15);
+  ok((await cA.ev(NBHIST)) === 2, 'hors ligne : A ne recoit rien tant que le reseau est coupe (15 s d\'observation)');
+  sh('adb shell svc wifi enable; adb shell svc data enable');
+  console.log('note: reseau retabli');
+  await attend(cA, `${NBHIST} === 3`, 'tour hors ligne recu chez A au retour du reseau', 180);
+  ok(true, 'hors ligne : au retour du reseau, A recoit le tour mis en file (ecoute retablie d\'elle-meme)');
+  const hAhl = await cA.ev(`JSON.stringify(window.__akApp.getState().tours[0].history)`);
+  const hBhl = await cB.ev(`JSON.stringify(window.__akApp.getState().tours[0].history)`);
+  console.log('preuve hors ligne hA : ' + String(hAhl).slice(0, 400));
+  console.log('preuve hors ligne hB : ' + String(hBhl).slice(0, 400));
+  ok(canon(hAhl) === canon(hBhl), 'hors ligne : historiques identiques au contenu apres synchronisation (aucun doublon de la file)');
+  ok((await cA.ev(`(window.__akApp.getState().tours[0].history[2]||{}).auteur || ''`)) === uidB, 'hors ligne : le tour synchronise au retour du reseau est signe de l\'uid de B');
+  await shot('07-horsligne-retabli.png', PKGB);
+
+  /* ---- Reprise apres mort de processus : B est tue puis relance ; la synchro doit
+     reprendre d'elle-meme (configuration conservee, ecoutes retablies, meme identite).
+     Comportement DISTINCT de la continuite : il ne prouve pas que la synchro est restee
+     active, il prouve qu'elle revient sans intervention apres une mort. ---- */
+  sh('adb shell am force-stop ' + PKGB);
+  await sleep(2);
+  try { cB.close(); } catch (e) { }
+  avantPlan(PKGB); await sleep(8);
+  cB = await cdpPour(PKGB, 9223, true);
+  await instrumenter(cB);
+  ok((await cB.ev(`window.AkSync && AkSync.actif ? AkSync.actif() : false`)) === true, 'reprise : synchro reactivee d\'elle-meme apres la mort du processus (configuration conservee)');
+  const uidB3 = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
+  console.log('preuve uid B apres reprise : ' + uidB3);
+  ok(uidB3 === uidB, 'reprise : meme identite d\'installation apres la mort du processus (aucune reauthentification)');
+  await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cA, `!!document.querySelector('.case[data-i="3"]')`, 'calendrier A (case 4)');
+  await clic(cA, CASE(3), 'case 4 (A)');
+  await attend(cA, `${corps}.includes('Valider ce tour')`, 'case 4 ouverte chez A');
+  await clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A, case 4)');
+  await attend(cA, `${NBHIST} === 4`, 'historique A = 4 tours', 90);
+  ok(true, 'A : quatrieme tour valide apres la reprise de B');
+  await attend(cB, `${NBHIST} === 4`, 'tour recu en direct chez B apres sa reprise', 120);
+  ok(true, 'reprise : B recoit en direct le tour suivant, sans geste (ecoutes retablies apres mort du processus)');
+
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */
   const relF3 = relances;
   cA = await vivant(cA, PKGA, 9222);
@@ -372,26 +427,26 @@ async function diag() {
   if ((await cB.evDouce('1+1', 6)) !== 2) arret('harnais : la WebView de B a ete gelee ou tuee en arriere-plan pendant la revocation (refus en direct non mesurable sur ce run)');
   await sleep(3);
   await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
-  await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B (case 3)');
-  await clic(cB, CASE(2), 'case 3 (B)');
-  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez B');
+  await attend(cB, `!!document.querySelector('.case[data-i="4"]')`, 'calendrier B (case 5)');
+  await clic(cB, CASE(4), 'case 5 (B)');
+  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 5 ouverte chez B');
   await clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B, exclu)');
   await attend(cB, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.sync && t.sync.retire)})()`, 'roue marquee hors synchro chez B', 90);
   ok(true, 'B : ecriture refusee apres exclusion, roue marquee hors synchro (visible)');
-  ok((await cB.ev(NBHIST)) === 2, 'B : historique local intact apres le refus (2 tours, rien perdu)');
+  ok((await cB.ev(NBHIST)) === 4, 'B : historique local intact apres le refus (4 tours, rien perdu)');
   ok((await cB.ev(`window.__akApp.getState().tours.length`)) === 1, 'B : la roue continue en local');
   await shot('06-b-exclu-local.png', PKGB);
 
   /* ---- A valide la case 3 : B ne recoit plus rien ---- */
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
-  await attend(cA, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier A (case 3)');
-  await clic(cA, CASE(2), 'case 3 (A)');
-  await attend(cA, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez A');
+  await attend(cA, `!!document.querySelector('.case[data-i="4"]')`, 'calendrier A (case 5)');
+  await clic(cA, CASE(4), 'case 5 (A)');
+  await attend(cA, `${corps}.includes('Valider ce tour')`, 'case 5 ouverte chez A');
   await clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)');
-  await attend(cA, `${NBHIST} === 3`, 'historique A = 3 tours', 90);
-  ok(true, 'A : troisieme tour valide apres exclusion de B');
+  await attend(cA, `${NBHIST} === 5`, 'historique A = 5 tours', 90);
+  ok(true, 'A : cinquieme tour valide apres exclusion de B');
   await sleep(15);
-  ok((await cB.ev(NBHIST)) === 2, 'B : plus aucune reception apres exclusion (15 s d\'observation)');
+  ok((await cB.ev(NBHIST)) === 4, 'B : plus aucune reception apres exclusion (15 s d\'observation)');
   ok(relances === relF3, 'continuite de la phase de revocation : aucune relance dans la fenetre (sinon phase non prouvee au titre de la continuite)');
 
   const uidA2 = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
@@ -406,4 +461,4 @@ async function diag() {
   cA.close(); cB.close();
   fs.writeFileSync(REGLES, reglesOrig);
   fini = true; console.log('Sync e2e OK');
-})().catch(async e => { await diag(); try { if (reglesOrig) fs.writeFileSync(REGLES, reglesOrig); } catch (x) { } arret(e.stack || e.message); });
+})().catch(async e => { try { sh('adb shell svc wifi enable; adb shell svc data enable'); } catch (x) { } await diag(); try { if (reglesOrig) fs.writeFileSync(REGLES, reglesOrig); } catch (x) { } arret(e.stack || e.message); });
