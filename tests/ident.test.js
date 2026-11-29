@@ -23,6 +23,8 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await p.goto(URL);
   await p.evaluate(s => { localStorage.setItem('akiletour.v1', JSON.stringify(s)); localStorage.setItem('akiletour.v1.ts', String(Date.now())); }, old);
   await p.goto(URL); await wait(300);
+  assert.ok((await st()).tasks.every(k => !k.id), 'rien n\'est écrit au chargement');
+  await p.waitForSelector('.card'); await click('.card[data-act=open]'); await click('[data-act=edit]'); await p.waitForSelector('[data-act=delk]'); await click('[data-act=back]'); await wait(300);
   let t = await st();
   assert.ok(t.tasks.every(k => k.id), 'migration : chaque option a un id');
   assert.deepStrictEqual(t.history[0].topts.map(o => o.name), ['Alpha', 'Bravo', 'Charlie'], 'migration : copie des options dans le tour passé');
@@ -35,7 +37,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
     await click('[data-act=cal]'); return r; };
   // libellé d'un tour passé lu dans la vraie page (case ouverte -> roue)
   const label = async () => { await click('.case.open[data-i="0"]'); await p.waitForSelector('svg.wheel'); const l = await p.$eval('svg.wheel', e => e.getAttribute('aria-label')); await click('[data-act=cal]'); return l; };
-  await p.waitForSelector('.card'); await click('.card[data-act=open]'); await p.waitForSelector('.case.open');
+  await p.waitForSelector('.case.open');
   const tot0 = await totals(); assert.deepStrictEqual([tot0.donut, tot0.leg, tot0.bars], [3, 3, 3], 'avant suppression : donut, légende et barres = 3 attributions ' + JSON.stringify(tot0));
   const l0 = await label(); assert.ok(/Ana, Alpha/.test(l0) && /Ben, Bravo/.test(l0) && /Ana, Charlie/.test(l0), l0);
   // suppression de "Bravo" : le tour passé garde son nom

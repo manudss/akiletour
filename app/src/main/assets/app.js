@@ -53,9 +53,8 @@
       state = JSON.parse(raw);
     } catch (e) { state = null; }
     if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
-    var needSave = state.tours.some(function (t) { return t.tasks.some(function (k) { return !k.id; }); });
     state.tours.forEach(ensureColors);
-    if (needSave) { try { save(); } catch (e) { } }   // migration : les ids sont enregistrés tout de suite, sinon ils changeraient à chaque lancement
+    /* Migration des ids : rien n'est écrit au chargement. Les ids sont refaits à l'identique à chaque lancement tant que rien n'est enregistré, puis enregistrés ensemble avec les copies d'options à la première sauvegarde. */
     if (!Array.isArray(state.known)) { state.known = []; state.tours.forEach(mergeKnown); }
   }
   function freeColor(list, used) {
