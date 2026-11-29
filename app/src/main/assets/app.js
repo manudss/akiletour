@@ -83,6 +83,32 @@
     try { if (window.Android && Android.saveState) Android.saveState(JSON.stringify({ ts: ts, state: raw })); } catch (e) { }
   }
   function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
+
+  /* Petits dessins surprise : un par jour, choisis d'après le numéro de case et le thème. Rien n'est enregistré. */
+  var MOTIFS = [
+    function (c) { return '<polygon points="20,4 24.5,15 36,15.5 27,23 30,35 20,28.5 10,35 13,23 4,15.5 15.5,15" fill="' + c + '" stroke="#fff" stroke-width="1.5"/>'; },
+    function (c) { return '<path d="M20 35C4 23 6 8 14 8c4 0 6 3 6 5 0-2 2-5 6-5 8 0 10 15-6 27z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/>'; },
+    function (c) { var o = ''; for (var i = 0; i < 5; i++) { var a = i * 72 * Math.PI / 180; o += '<circle cx="' + (20 + 9 * Math.sin(a)).toFixed(1) + '" cy="' + (18 - 9 * Math.cos(a)).toFixed(1) + '" r="6.5" fill="' + c + '" stroke="#fff" stroke-width="1"/>'; } return o + '<circle cx="20" cy="18" r="5" fill="#ffd54f"/><path d="M20 24v13" stroke="#2e7d32" stroke-width="2.5"/>'; },
+    function (c) { return '<ellipse cx="20" cy="16" rx="11" ry="13" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M20 29l-3 4h6z" fill="' + c + '"/><path d="M20 33c-3 3 3 4 0 6" fill="none" stroke="#777" stroke-width="1.2"/>'; },
+    function (c) { return '<rect x="6" y="16" width="28" height="19" rx="2" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><rect x="18" y="16" width="4" height="19" fill="#fff"/><rect x="5" y="11" width="30" height="7" rx="2" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M20 11c-6-8-12-1-6 0M20 11c6-8 12-1 6 0" fill="none" stroke="#fff" stroke-width="2"/>'; },
+    function (c) { var o = ''; for (var i = 0; i < 8; i++) { var a = i * 45 * Math.PI / 180; o += '<path d="M' + (20 + 11 * Math.sin(a)).toFixed(1) + ' ' + (20 - 11 * Math.cos(a)).toFixed(1) + 'L' + (20 + 16 * Math.sin(a)).toFixed(1) + ' ' + (20 - 16 * Math.cos(a)).toFixed(1) + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/>'; } return o + '<circle cx="20" cy="20" r="8.5" fill="#ffd54f" stroke="#fff" stroke-width="1.5"/>'; },
+    function (c) { return '<path d="M26 5a15 15 0 1 0 9 22A12 12 0 0 1 26 5z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/>'; },
+    function (c) { return '<ellipse cx="17" cy="20" rx="12" ry="8" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M27 20l9-8v16z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><circle cx="11" cy="18" r="1.8" fill="#fff"/>'; },
+    function (c) { return '<path d="M8 32C6 14 18 6 34 6c0 16-8 28-26 26z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M8 32L26 14" stroke="#fff" stroke-width="1.8"/>'; },
+    function (c) { return '<rect x="6" y="20" width="28" height="14" rx="3" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M6 25q4 4 7 0t7 0 7 0 7 0" fill="none" stroke="#fff" stroke-width="2"/><rect x="18.5" y="11" width="3" height="9" fill="#fff"/><path d="M20 4c3 3 1 6 0 6s-3-3 0-6z" fill="#ffb300"/>'; },
+    function (c) { return '<path d="M20 5c-8 0-10 8-10 15l-4 7h28l-4-7c0-7-2-15-10-15z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><circle cx="20" cy="31" r="3.5" fill="#ffb300"/>'; },
+    function (c) { var o = ''; for (var i = 0; i < 3; i++) { var a = i * 60 * Math.PI / 180; o += '<path d="M' + (20 - 15 * Math.sin(a)).toFixed(1) + ' ' + (20 + 15 * Math.cos(a)).toFixed(1) + 'L' + (20 + 15 * Math.sin(a)).toFixed(1) + ' ' + (20 - 15 * Math.cos(a)).toFixed(1) + '" stroke="' + c + '" stroke-width="3" stroke-linecap="round"/>'; } return o + '<circle cx="20" cy="20" r="3" fill="#fff"/>'; },
+    function (c) { return '<circle cx="20" cy="20" r="15" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><path d="M5 20h30M20 5c-8 8-8 22 0 30M20 5c8 8 8 22 0 30" fill="none" stroke="#fff" stroke-width="1.5"/>'; },
+    function (c) { return '<path d="M20 3c6 6 7 16 5 25h-10c-2-9-1-19 5-25z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><circle cx="20" cy="14" r="3.2" fill="#fff"/><path d="M15 24l-6 8 7-3zM25 24l6 8-7-3z" fill="#ffd54f"/>'; },
+    function (c) { return '<path d="M20 4l10 14h-6l9 11H7l9-11h-6z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><rect x="18" y="29" width="4" height="8" fill="#6d4c41"/>'; },
+    function (c) { return '<path d="M5 19L20 6l15 13z" fill="' + c + '" stroke="#fff" stroke-width="1.5"/><rect x="9" y="19" width="22" height="15" fill="#fff" stroke="' + c + '" stroke-width="1.5"/><rect x="17" y="24" width="6" height="10" fill="' + c + '"/>'; }
+  ];
+  var POOLS = [[14, 0, 10, 4, 1, 11], [11, 0, 6, 14, 1, 4], [9, 4, 1, 5, 8, 2], [15, 0, 1, 5, 8, 2], [13, 0, 12, 1, 3, 4], [2, 8, 5, 3, 14, 1], [9, 3, 4, 0, 1, 10],
+    [7, 5, 0, 3, 1, 12], [6, 0, 1, 11, 13, 3], [3, 0, 1, 12, 4, 9], [1, 15, 2, 5, 0, 4], [12, 0, 1, 5, 13, 3], [0, 1, 5, 15, 8, 12], [13, 15, 5, 6, 14, 0]];
+  function surprise(t, n) {
+    var pool = POOLS[t.theme] || POOLS[0], k = pool.length, m = pool[n % k], col = PAL[(n + Math.floor(n / k)) % PAL.length];
+    return '<svg class="sur" viewBox="0 0 40 40" aria-hidden="true" data-m="' + m + '" data-c="' + col + '">' + MOTIFS[m](col) + '</svg>';
+  }
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
   /* Calendrier par dates : t.cal = { type: 'dates', start }. Sans t.cal, la roue compte les tours. */
   function now() { return window.__fakeNow ? new Date(window.__fakeNow) : new Date(); }
@@ -117,7 +143,7 @@
 
   /* ---- Accueil ---- */
   function renderHome() {
-    var h = '<div class="top"><h1><img class="logo" src="logo-blanc.svg" alt="Akiletour?"></h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
+    var h = '<div class="top"><img class="appic" src="icone.png" alt="" width="40" height="40"><h1><img class="logo" src="logo-blanc.svg" alt="Akiletour?"></h1><button data-act="io" aria-label="Exporter ou importer">Exporter / importer</button></div>';
     if (!state.tours.length) h += '<p class="note">Aucune roue pour le moment. Créez-en une : choisissez les personnes, les options, et ouvrez une case à chaque tour.</p>';
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
@@ -261,7 +287,7 @@
       var i = L.dayIndex(st, day), dn = +day.slice(8), open = i >= 0 && !!t.opened[i], isToday = day === today, canOpen = isToday && i >= 0 && !open;
       var state = open ? ', ouverte' : canOpen ? ', à ouvrir' : i < 0 ? ', avant le début' : day < today ? ', non ouverte, reste fermée' : ', verrouillée';
       h += '<button class="case dc' + (open ? ' open' : '') + (canOpen ? ' next' : '') + (day > today ? ' locked' : '') + ((day < today || i < 0) && !open ? ' missed' : '') + '" style="background:' + th[1] + '" data-act="dcase" data-d="' + day + '" ' + (!open && !canOpen ? 'aria-disabled="true"' : '') +
-        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="dn">' + dn + '</span>' + (open ? '<span class="ck">✓</span>' : '') + '</button>';
+        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="dn">' + dn + '</span>' + (open ? surprise(t, i) + '<span class="ck">✓</span>' : '') + '</button>';
     });
     h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
     $app.innerHTML = h;
@@ -276,7 +302,7 @@
     for (var i = 0; i < t.cases; i++) {
       var open = !!t.opened[i], isNext = i === next;
       h += '<button class="case' + (open ? ' open' : '') + (isNext ? ' next' : '') + (!open && !isNext ? ' locked' : '') + '" style="background:' + th[1] + '" data-act="case" data-i="' + i + '" ' + (!open && !isNext ? 'aria-disabled="true"' : '') +
-        ' aria-label="Case ' + (i + 1) + (open ? ', ouverte' : isNext ? ', à ouvrir' : ', verrouillée') + '"><span class="in">' + (open ? 'n°' + (i + 1) : '') + '</span><span class="door">' + (i + 1) + '</span></button>';
+        ' aria-label="Case ' + (i + 1) + (open ? ', ouverte' : isNext ? ', à ouvrir' : ', verrouillée') + '"><span class="in" style="background:' + th[2] + '">' + (open ? surprise(t, i) + '<b class="nn">n°' + (i + 1) + '</b>' : '') + '</span><span class="door">' + (i + 1) + '</span></button>';
     }
     h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
     $app.innerHTML = h;
@@ -369,8 +395,9 @@
       defs += '<path id="arc' + gi + '" d="' + arc + '"/>';
       outer += '<text font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + ink(col) + '" text-anchor="middle"><textPath href="#arc' + gi + '" startOffset="50%">' + esc(name) + '</textPath></text>';
     });
-    return '<svg class="wheel" viewBox="-200 -204 400 404" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return esc((res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name); }).join(' ; ') + '"><defs>' + defs + '</defs>' +
-      '<g class="spin" id="spin">' + outer + '</g>' + inner +
+    return '<svg class="wheel" viewBox="-206 -208 412 424" role="img" aria-label="Roue : ' + res.slots.map(function (s, i) { return esc((res.names[res.slotPerson[i]] || '?') + ', ' + slotInfo(t, res, i).name); }).join(' ; ') + '"><defs>' + defs + '<filter id="wsh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter><radialGradient id="wgr" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></radialGradient></defs>' +
+      '<circle class="wsh" r="192" cy="11" fill="#000" opacity=".3" filter="url(#wsh)"/>' +
+      '<g class="spin" id="spin">' + outer + '</g>' + inner + '<circle r="192" fill="url(#wgr)" pointer-events="none"/>' +
       '<circle r="24" fill="#004d52" stroke="#fff" stroke-width="3"/><path d="M-9 -26 L9 -26 L0 -14 Z" fill="#ffb300" stroke="#004d52" transform="translate(0 -170)"/></svg>';
   }
   /* Après la rotation, les personnes apparaissent l'une après l'autre, vite (70 ms d'écart). */

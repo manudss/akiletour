@@ -104,3 +104,17 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 
 .chip .grip{background:none;border:0;font-size:22px;line-height:1;color:#6b7a7a;padding:6px 8px;min-width:36px;touch-action:none;cursor:grab}
 .chip.drag{box-shadow:0 6px 18px #0004;position:relative;z-index:3;background:#fffbe8}
+
+/* Relief léger : dégradés doux, ombre de la roue, icône d'en-tête, dessin surprise */
+.top{position:relative;overflow:hidden}.top::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%,rgba(0,0,0,.14));pointer-events:none}.top>*{position:relative}
+.top{box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.top .appic{width:40px;height:40px;border-radius:9px;flex:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.case .door{background-image:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%,rgba(0,0,0,.12))}
+.dc:not(.locked):not(.missed)::after{content:"";position:absolute;inset:0;border-radius:6px;background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%,rgba(0,0,0,.12));pointer-events:none}
+.case .in .sur{width:72%;height:72%;margin-top:-6px}.case .in .nn{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:11px;color:#444}
+.dc.open .sur{position:absolute;inset:3px 3px 12px 3px;width:calc(100% - 6px);height:calc(100% - 15px)}.dc.open{background:#fffdf3!important}.dc.open .dn{position:absolute;left:4px;top:2px;font-size:12px;color:#004d52;z-index:1}.dc.open .ck{color:#004d52;z-index:1}
+.wheel{overflow:visible}
+
+.case.open .door{transform:rotateY(-84deg)}
+.case .in .sur{width:80%;height:80%;margin:0 0 8px 8%}
+.dc.open .sur{inset:auto;left:4px;right:4px;bottom:3px;top:15px;width:calc(100% - 8px);height:calc(100% - 18px)}.dc.open .ck{right:4px;top:2px;bottom:auto}
