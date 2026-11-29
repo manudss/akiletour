@@ -39,8 +39,11 @@ jobs:
           "$BT/aapt2" dump badging "$APK" | tee /tmp/badging.txt | grep -E "^(package|sdkVersion|targetSdk|application-label|launchable)"
           grep -q "name='app.akiletour' versionCode='200003' versionName='ci'" /tmp/badging.txt
           grep -q "^minSdkVersion:'24'" /tmp/badging.txt && grep -q "^targetSdkVersion:'36'" /tmp/badging.txt
-          if grep -q "uses-permission" /tmp/badging.txt; then echo "ECHEC: permission inattendue"; grep uses-permission /tmp/badging.txt; exit 1; fi
-          echo "ok: package, version, minSdk 24, targetSdk 36, aucune permission"
+          grep "uses-permission" /tmp/badging.txt | sed "s/.*name='\([^']*\)'.*/\1/" | sort > /tmp/perms.txt; echo "permissions:"; cat /tmp/perms.txt
+          grep -qx "android.permission.INTERNET" /tmp/perms.txt || { echo "ECHEC: INTERNET absente"; exit 1; }
+          if grep -v -x -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.WAKE_LOCK|app.akiletour.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /tmp/perms.txt | grep .; then echo "ECHEC: permission inattendue ci-dessus"; exit 1; fi
+          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "FirebaseInitProvider"; then echo "ECHEC: initialisation automatique de Firebase présente dans le manifeste fusionné"; exit 1; fi
+          echo "ok: package, version, minSdk 24, targetSdk 36, permissions = INTERNET (+ réseau/veille de la bibliothèque), pas d'initialisation automatique de Firebase (manifeste fusionné)"
           if [ -n "${REAL_KEY:-}" ]; then
             got=$(grep -m1 "certificate SHA-256 digest" /tmp/sig.txt | awk '{print $NF}')
             [ "$got" = "70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56" ] && echo "ok: empreinte du certificat conforme (épinglée)" || { echo "ECHEC: empreinte $got"; exit 1; }
@@ -107,3 +110,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: gradle-update, path: e2e-out/ }
+  optin:
+    needs: gradle
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/download-artifact@v4
+        with: { name: akiletour-gradle, path: gradle-out }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Synchro inactive avant activation (émulateur Android 14)
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          NEW_APK: gradle-out/apk/release/app-release.apk
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: node tests/sync-optin.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sync-optin, path: e2e-out/ }

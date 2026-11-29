@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    >
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Déclarée à l'installation, mais aucune connexion ni initialisation Firebase avant que l'utilisateur active la synchro. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Akiletour?"
         android:icon="@mipmap/ic_launcher"
@@ -19,6 +21,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Pas d'initialisation automatique de Firebase au démarrage. -->
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider" android:authorities="${applicationId}.firebaseinitprovider" tools:node="remove" />
     </application>
 </manifest>
 

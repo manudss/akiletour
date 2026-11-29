@@ -41,3 +41,10 @@ android {
     }
     lint { abortOnError false; checkReleaseBuilds false }
 }
+
+dependencies {
+    // Synchro optionnelle : bibliothèque Firebase native, initialisée seulement à l'activation par l'utilisateur (voir SyncBridge).
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+}
