@@ -74,8 +74,8 @@ const etatA = {
   }]
 };
 
-async function semer(ev, etat) {
-  await ev(`localStorage.setItem('akiletour.v1', ${J(JSON.stringify(etat))}); localStorage.setItem('akiletour.v1.ts', String(Date.now())); location.reload(); true`);
+async function semer(c, etat) {
+  await c.ev(`localStorage.setItem('akiletour.v1', ${J(JSON.stringify(etat))}); localStorage.setItem('akiletour.v1.ts', String(Date.now())); location.reload(); true`);
   await sleep(4);
 }
 
