@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+// Version et signature viennent de l'environnement, comme avec scripts/build-apk.sh.
+def vCode = (project.findProperty('versionCode') ?: System.getenv('VERSION_CODE') ?: '100000') as int
+def vName = (project.findProperty('versionName') ?: System.getenv('VERSION_NAME') ?: '1.0.0-dev') as String
+
+android {
+    namespace 'app.akiletour'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.akiletour'
+        minSdk 24
+        targetSdk 36
+        versionCode vCode
+        versionName vName
+    }
+    sourceSets.main.manifest.srcFile 'src/gradle/AndroidManifest.xml'
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    signingConfigs {
+        release {
+            def ks = System.getenv('KEYSTORE')
+            if (ks) {
+                storeFile file(ks.startsWith('/') ? ks : "${rootDir}/${ks}")
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('KEYSTORE')) signingConfig signingConfigs.release
+        }
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
