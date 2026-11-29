@@ -1,47 +1,59 @@
-/* Parcours synchro complet sur émulateur Android + émulateurs Firebase (Auth/Firestore sur l'hôte, ports 19099/18080).
-   Deux « téléphones » simulés par instantanés tar des données de l'appli (build de débogage, run-as) :
-   A crée le groupe (guide, règles générées rechargées à chaud dans l'émulateur), invite ;
-   B rejoint avec le bloc d'invitation ; A partage une roue ; B la voit et valide un tour ; A voit le tour.
-   Succès = ligne finale « Sync e2e OK » et zéro ECHEC. */
+/* Parcours synchro complet : DEUX APPLIS installees et actives EN MEME TEMPS sur le meme emulateur
+   Android (app.akiletour et app.akiletour.b, builds de debogage -PappId), emulates Firebase
+   (Auth/Firestore sur l'hote, ports 19099/18080). Chaque appli est pilotee par sa propre socket
+   DevTools (webview_devtools_remote_<pid>, un port local par appli).
+   Sequence : A cree le groupe (guide, regles generees rechargees a chaud), invite ; B rejoint ;
+   A partage une roue ; B la recoit EN DIRECT, ecran d'accueil reste ouvert ; conflit de validation
+   simultanee (premier gagnant, adoption identique des deux cotes) ; reception en direct chez A,
+   calendrier ouvert ; revocation de B par A (organisateur) : l'ecriture de B est refusee visiblement,
+   ses donnees locales sont conservees, et il ne recoit plus rien.
+   Hors ligne : NON VERIFIE ici — les deux applis partagent la radio du meme emulateur (pas de
+   coupure asymetrique possible), l'emulateur Firestore est en memoire (un redemarrage perdrait le
+   groupe) et la detection de coupure par le SDK est trop lente et non deterministe pour ce banc.
+   Succes = ligne finale « Sync e2e OK » et zero ECHEC. */
 const { execSync } = require('child_process'), fs = require('fs');
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' }).trim();
 const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
 process.on('uncaughtException', e => arret('exception : ' + (e && e.message || e)));
-process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
+process.on('unhandledRejection', e => arret('promesse rejetee : ' + (e && e.message || e)));
 let fini = false;
-process.on('exit', c => { if (!fini && c === 0) { console.error("ECHEC: arrêt avant la fin (marqueur 'Sync e2e OK' absent)"); process.exitCode = 1; } });
+process.on('exit', c => { if (!fini && c === 0) { console.error("ECHEC: arret avant la fin (marqueur 'Sync e2e OK' absent)"); process.exitCode = 1; } });
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const ok = (c, m) => { if (!c) arret(m); console.log('ok: ' + m); };
 fs.mkdirSync('e2e-out', { recursive: true });
 
-const APK = 'app/build/outputs/apk/debug/app-debug.apk';
+const PKGA = 'app.akiletour', PKGB = 'app.akiletour.b';
+const APKA = 'app/build/outputs/apk/debug/app-a-debug.apk';
+const APKB = 'app/build/outputs/apk/debug/app-b-debug.apk';
 const REGLES = 'sync/firestore.rules';
 let reglesOrig = null;
 
-async function cdp() {
+/* Connexion DevTools a la WebView d'UNE appli, par son pid (socket webview_devtools_remote_<pid>). */
+async function cdpPour(pkg, port) {
   let pid = '';
-  for (let i = 0; i < 30 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
-  const apid = pid.split(/\s+/)[0]; let sock = '';
+  for (let i = 0; i < 45 && !pid; i++) { pid = sh('adb shell pidof ' + pkg + ' || true').split(/\s+/)[0]; if (!pid) await sleep(1); }
+  if (!pid) arret('processus introuvable : ' + pkg);
+  let sock = '';
   for (let i = 0; i < 30 && !sock; i++) {
-    sock = sh("adb shell cat /proc/net/unix | grep 'webview_devtools_remote_' | awk '{print $NF}' | head -1 || true").replace('@', '');
+    sock = sh("adb shell cat /proc/net/unix | grep -o 'webview_devtools_remote_" + pid + "' | head -1 || true");
     if (!sock) await sleep(1);
   }
-  if (!sock) arret('WebView non pilotable');
-  sh('adb forward tcp:9222 localabstract:' + sock);
+  if (!sock) arret('WebView non pilotable (' + pkg + ', pid ' + pid + ')');
+  sh('adb forward tcp:' + port + ' localabstract:' + sock);
   let page = null;
   for (let i = 0; i < 40 && !page; i++) {
-    try { const l = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json(); page = l.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
+    try { const l = await (await fetch('http://127.0.0.1:' + port + '/json', { signal: AbortSignal.timeout(5000) })).json(); page = l.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
     if (!page) await sleep(1);
   }
-  if (!page) arret('page de la WebView introuvable');
+  if (!page) arret('page de la WebView introuvable (' + pkg + ')');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('WebSocket')); setTimeout(() => rej(new Error('WebSocket non ouverte')), 20000); });
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   const ev = expr => new Promise(res => {
     const i = ++id;
-    const t = setTimeout(() => arret('pas de réponse DevTools en 60 s : ' + expr.slice(0, 120)), 60000);
-    wait[i] = m => { clearTimeout(t); if (m.result && m.result.exceptionDetails) console.log('note: exception JS : ' + JSON.stringify(m.result.exceptionDetails).slice(0, 300)); res(m.result && m.result.result ? m.result.result.value : undefined); };
+    const t = setTimeout(() => arret('pas de reponse DevTools en 60 s (' + pkg + ') : ' + expr.slice(0, 120)), 60000);
+    wait[i] = m => { clearTimeout(t); if (m.result && m.result.exceptionDetails) console.log('note: exception JS (' + pkg + ') : ' + JSON.stringify(m.result.exceptionDetails).slice(0, 300)); res(m.result && m.result.result ? m.result.result.value : undefined); };
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
   });
   return { ev, close: () => ws.close() };
@@ -60,138 +72,196 @@ async function attend(c, expr, nom, sec) {
 }
 async function clic(c, expr, nom) {
   const r = await c.ev(expr);
-  if (r !== true) arret('élément introuvable : ' + nom + ' (' + r + ')');
+  if (r !== true) arret('element introuvable : ' + nom + ' (' + r + ')');
   console.log('ok: clic « ' + nom + ' »');
+}
+const avantPlan = pkg => { sh('adb shell am start -n ' + pkg + '/.MainActivity >/dev/null'); };
+/* Capture d'ecran reelle du premier plan (artefact e2e-out). */
+const shb = c => execSync(c, { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' });
+async function shot(nom, pkg) {
+  avantPlan(pkg); await sleep(2);
+  fs.writeFileSync('e2e-out/' + nom, shb('adb exec-out screencap -p'));
+  console.log('ok: capture ' + nom);
 }
 
 const etatVide = { v: 1, tours: [] };
 const etatA = {
   v: 1, tours: [{
-    id: 'w1', name: 'Tâches', theme: 0, icon: 'home', cases: 7, mode: 'hasard', palV: 2,
+    id: 'w1', name: 'Taches', theme: 0, icon: 'home', cases: 7, mode: 'hasard', palV: 2,
     people: [{ id: 'p1', name: 'Admin', color: '#e76f51' }, { id: 'p2', name: 'Bob', color: '#2a9d8f' }],
     tasks: [{ id: 'k1', name: 'Vaisselle', color: '#e9c46a', icon: 'home' }],
     plan: null, opened: {}, history: []
   }]
 };
 
-async function semer(c, etat) {
-  await c.ev(`localStorage.setItem('akiletour.v1', ${J(JSON.stringify(etat))}); localStorage.setItem('akiletour.v1.ts', String(Date.now())); location.reload(); true`);
+async function semer(c, etat_) {
+  await c.ev(`localStorage.setItem('akiletour.v1', ${J(JSON.stringify(etat_))}); localStorage.setItem('akiletour.v1.ts', String(Date.now())); location.reload(); true`);
   await sleep(4);
 }
-
-async function instantane(nom) {
-  sh('adb shell am force-stop app.akiletour');
-  await sleep(1);
-  sh(`adb exec-out "run-as app.akiletour tar cf - -C /data/data/app.akiletour ." > e2e-out/${nom}.tar`);
-  ok(fs.statSync(`e2e-out/${nom}.tar`).size > 10000, 'instantané des données « ' + nom + ' » (' + fs.statSync(`e2e-out/${nom}.tar`).size + ' o)');
-}
-async function restaurer(nom) {
-  sh('adb shell pm clear app.akiletour');
-  sh(`adb exec-in "run-as app.akiletour tar xf - -C /data/data/app.akiletour" < e2e-out/${nom}.tar`);
-  sh('adb shell am start -n app.akiletour/.MainActivity >/dev/null');
-  await sleep(6);
-}
+const aller = (c, vue, id) => c.ev(`document.getElementById('dlg').innerHTML=''; window.__akApp.go(${J(vue)}${id ? ',' + J(id) : ''}); true`);
+const CASE = n => `(function(){var e=document.querySelector('.case[data-i="${n}"]');if(!e)return 'absent:case ${n}';e.click();return true})()`;
+const HIST = `JSON.stringify((window.__akApp.getState().tours[0]||{}).history||[])`;
+const NBHIST = `((window.__akApp.getState().tours[0]||{}).history||[]).length`;
+const OUVERTS = `JSON.stringify((window.__akApp.getState().tours[0]||{}).opened||{})`;
 
 (async () => {
-  if (!fs.existsSync(APK)) arret('APK de débogage absent : ' + APK);
+  if (!fs.existsSync(APKA)) arret('APK A absent : ' + APKA);
+  if (!fs.existsSync(APKB)) arret('APK B absent : ' + APKB);
   reglesOrig = fs.readFileSync(REGLES, 'utf8');
   sh('adb wait-for-device'); sh('adb logcat -c');
-  sh(`adb install -r ${APK}`);
+  sh(`adb install -r ${APKA}`); sh(`adb install -r ${APKB}`);
+  sh('adb shell pm clear ' + PKGA); sh('adb shell pm clear ' + PKGB);
 
-  /* ---- Téléphone A : création guidée du groupe ---- */
-  sh('adb shell pm clear app.akiletour');
-  sh('adb shell am start -n app.akiletour/.MainActivity >/dev/null'); await sleep(8);
-  let c = await cdp();
-  await semer(c, etatA);
-  c = await cdp();
-  await attend(c, `${corps}.includes('Tâches')`, 'roue « Tâches » visible');
-  ok(true, 'A : roue locale « Tâches » affichée');
-  await clic(c, clicSel('[data-act="sync"]'), 'Synchronisation');
-  await attend(c, `${corps}.includes('Créer un groupe')`, 'écran synchro');
-  await clic(c, clicSel('[data-act="sycreer"]'), 'Créer un groupe');
-  await attend(c, `!!document.querySelector('#sy-cfg')`, 'dialogue de création');
-  ok(await ev_cfg(c), 'A : configuration émulateur collée (demo-akiletour → émulateur local)');
-  async function ev_cfg(cc) { return (await cc.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true && (await cc.ev(champ('#sy-nomg', 'Famille'))) === true && (await cc.ev(champ('#sy-nomm', 'Admin'))) === true; }
-  await clic(c, clicTxt('Continuer'), 'Continuer');
-  await attend(c, `!!document.querySelector('#sy-rules')`, 'dialogue des règles');
-  const reglesGen = await c.ev(valChamp('#sy-rules'));
-  ok(typeof reglesGen === 'string' && reglesGen.indexOf('rules_version') === 0, 'A : règles générées par le guide');
+  /* ---- Amorcage des deux telephones ---- */
+  avantPlan(PKGA); await sleep(8);
+  let cA = await cdpPour(PKGA, 9222);
+  await semer(cA, etatA); cA.close();
+  avantPlan(PKGB); await sleep(8);
+  let cB = await cdpPour(PKGB, 9223);
+  await semer(cB, etatVide); cB.close();
+
+  /* ---- A : creation guidee du groupe ---- */
+  avantPlan(PKGA); await sleep(2);
+  cA = await cdpPour(PKGA, 9222);
+  await attend(cA, `${corps}.includes('Taches')`, 'roue « Taches » visible');
+  ok(true, 'A : roue locale « Taches » affichee');
+  await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
+  await attend(cA, `${corps}.includes('Créer un groupe')`, 'ecran synchro');
+  await clic(cA, clicSel('[data-act="sycreer"]'), 'Creer un groupe');
+  await attend(cA, `!!document.querySelector('#sy-cfg')`, 'dialogue de creation');
+  ok((await cA.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true
+    && (await cA.ev(champ('#sy-nomg', 'Famille'))) === true
+    && (await cA.ev(champ('#sy-nomm', 'Admin'))) === true, 'A : configuration emulateur collee (demo-akiletour -> emulateur local)');
+  await clic(cA, clicTxt('Continuer'), 'Continuer');
+  await attend(cA, `!!document.querySelector('#sy-rules')`, 'dialogue des regles');
+  const reglesGen = await cA.ev(valChamp('#sy-rules'));
+  ok(typeof reglesGen === 'string' && reglesGen.indexOf('rules_version') === 0, 'A : regles generees par le guide');
   const mcode = reglesGen.match(/code == '([^']+)'/);
-  ok(!!mcode && mcode[1].length === 20, 'A : code d\'installation généré dans les règles');
+  ok(!!mcode && mcode[1].length === 20, 'A : code d\'installation genere dans les regles');
   fs.writeFileSync(REGLES, reglesGen);
-  console.log('ok: règles générées injectées dans l\'émulateur (rechargement à chaud)');
+  console.log('ok: regles generees injectees dans l\'emulateur (rechargement a chaud)');
   await sleep(6);
-  await clic(c, clicTxt('Règles publiées'), 'tester et créer');
-  await attend(c, `(window.AkSync && AkSync.actif())`, 'groupe créé et synchro active', 60);
-  ok(true, 'A : groupe « Famille » créé, synchro active (auth anonyme + écritures réussies)');
-  await clic(c, clicSel('[data-act="syinviter"]'), 'Inviter un proche');
-  await attend(c, `!!document.querySelector('#sy-invt') && document.querySelector('#sy-invt').value.length > 30`, 'invitation générée', 60);
-  const invitation = await c.ev(valChamp('#sy-invt'));
+  await clic(cA, clicTxt('Règles publiées'), 'tester et creer');
+  await attend(cA, `(window.AkSync && AkSync.actif())`, 'groupe cree et synchro active', 60);
+  ok(true, 'A : groupe « Famille » cree, synchro active (auth anonyme + ecritures reussies)');
+  await shot('01-groupe-cree.png', PKGA);
+  await clic(cA, clicSel('[data-act="syinviter"]'), 'Inviter un proche');
+  await attend(cA, `!!document.querySelector('#sy-invt') && document.querySelector('#sy-invt').value.length > 30`, 'invitation generee', 60);
+  const invitation = await cA.ev(valChamp('#sy-invt'));
   ok(typeof invitation === 'string' && invitation.indexOf('akiletour-sync:') >= 0, 'A : bloc d\'invitation obtenu');
-  c.close();
-  await instantane('akiA');
+  ok((await cA.ev(`!!document.querySelector('.dlg img[alt^="QR"]')`)) === true, 'A : QR de l\'invitation affiche dans le dialogue');
+  await shot('02-invitation-qr.png', PKGA);
 
-  /* ---- Téléphone B : rejoindre avec le bloc ---- */
-  sh('adb shell pm clear app.akiletour');
-  sh('adb shell am start -n app.akiletour/.MainActivity >/dev/null'); await sleep(8);
-  c = await cdp();
-  await semer(c, etatVide);
-  c = await cdp();
-  await clic(c, clicSel('[data-act="sync"]'), 'Synchronisation');
-  await attend(c, `${corps}.includes('Rejoindre')`, 'écran synchro (B)');
-  await clic(c, clicSel('[data-act="syrejoindre"]'), 'Rejoindre un groupe');
-  await attend(c, `!!document.querySelector('#sy-inv')`, 'dialogue rejoindre');
-  ok((await c.ev(champ('#sy-inv', invitation))) === true && (await c.ev(champ('#sy-nomm', 'Bob'))) === true, 'B : invitation et prénom saisis');
-  await clic(c, clicTxt('Rejoindre'), 'Rejoindre');
-  await attend(c, `(window.AkSync && AkSync.actif())`, 'B membre du groupe', 60);
-  ok(true, 'B : inscription acceptée (invitation consommée côté serveur)');
-  c.close();
-  await instantane('akiB');
+  /* ---- B : rejoint avec le bloc, A restant ouvert ---- */
+  avantPlan(PKGB); await sleep(2);
+  cB = await cdpPour(PKGB, 9223);
+  await clic(cB, clicSel('[data-act="sync"]'), 'Synchronisation (B)');
+  await attend(cB, `${corps}.includes('Rejoindre')`, 'ecran synchro (B)');
+  await clic(cB, clicSel('[data-act="syrejoindre"]'), 'Rejoindre un groupe');
+  await attend(cB, `!!document.querySelector('#sy-inv')`, 'dialogue rejoindre');
+  ok((await cB.ev(champ('#sy-inv', invitation))) === true && (await cB.ev(champ('#sy-nomm', 'Bob'))) === true, 'B : invitation et prenom saisis');
+  await clic(cB, clicTxt('Rejoindre'), 'Rejoindre');
+  await attend(cB, `(window.AkSync && AkSync.actif())`, 'B membre du groupe', 60);
+  ok(true, 'B : inscription acceptee (invitation consommee cote serveur)');
+  await aller(cB, 'home');
 
-  /* ---- A : le nouveau membre apparaît, partage de la roue ---- */
-  await restaurer('akiA');
-  c = await cdp();
-  await attend(c, `(window.AkSync && AkSync.actif())`, 'A reconnecté (uid conservé)', 90);
-  ok(true, 'A : session reprise après restauration, même identité anonyme');
-  await clic(c, clicSel('[data-act="sync"]'), 'Synchronisation');
-  await clic(c, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
-  await attend(c, `${corps}.includes('Bob')`, 'membre Bob visible chez A', 60);
-  ok(true, 'A : Bob apparaît dans les membres du groupe');
-  await clic(c, clicSel('[data-act="back"]'), 'Retour accueil');
-  await clic(c, clicSel('[data-act="open"]'), 'ouvrir « Tâches »');
-  await attend(c, `${corps}.includes('Réglages')`, 'calendrier de la roue');
-  await clic(c, clicSel('[data-act="edit"]'), 'Réglages');
-  await attend(c, `${corps}.includes('Partage avec le groupe')`, 'section de partage');
-  ok((await c.ev(`!!document.querySelector('[data-sym]')`)) === true, 'A : Bob coché parmi les destinataires');
-  await clic(c, clicSel('[data-act="sypartager"]'), 'Partager cette roue');
-  await attend(c, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.sync && t.sync.roue)})()`, 'roue partagée', 90);
-  ok(true, 'A : roue « Tâches » partagée dans le groupe (création + accès + annonces)');
-  c.close();
-  await instantane('akiA2');
+  /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
+  avantPlan(PKGA); await sleep(2);
+  await aller(cA, 'home');
+  await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
+  await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
+  await attend(cA, `${corps}.includes('Bob')`, 'membre Bob visible chez A', 60);
+  ok(true, 'A : Bob apparait dans les membres du groupe');
+  await shot('03-membres.png', PKGA);
+  await aller(cA, 'home');
+  await clic(cA, clicSel('[data-act="open"]'), 'ouvrir « Taches »');
+  await attend(cA, `${corps}.includes('Réglages')`, 'calendrier de la roue');
+  await clic(cA, clicSel('[data-act="edit"]'), 'Reglages');
+  await attend(cA, `${corps}.includes('Partage avec le groupe')`, 'section de partage');
+  ok((await cA.ev(`!!document.querySelector('[data-sym]')`)) === true, 'A : Bob coche parmi les destinataires');
+  await clic(cA, clicSel('[data-act="sypartager"]'), 'Partager cette roue');
+  await attend(cA, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.sync && t.sync.roue)})()`, 'roue partagee', 90);
+  ok(true, 'A : roue « Taches » partagee dans le groupe (creation + acces + annonces)');
 
-  /* ---- B : la roue arrive en direct, validation d'un tour ---- */
-  await restaurer('akiB');
-  c = await cdp();
-  await attend(c, `${corps}.includes('Tâches')`, 'roue partagée visible chez B', 90);
-  ok(true, 'B : la roue « Tâches » partagée par A apparaît (écoute en direct)');
-  await clic(c, clicSel('[data-act="open"]'), 'ouvrir la roue partagée');
-  await attend(c, `!!document.querySelector('[data-act="case"]')`, 'calendrier chez B', 30);
-  await clic(c, `(function(){var e=[].slice.call(document.querySelectorAll('[data-act="case"]')).filter(function(x){return x.className.indexOf('next')>=0})[0]||document.querySelector('[data-act="case"]');if(!e)return 'absent:case';e.click();return true})()`, 'première case');
-  await attend(c, `${corps}.includes('Valider ce tour')`, 'case ouverte chez B', 30);
-  await clic(c, clicSel('[data-act="valid"]'), 'Valider ce tour');
-  await attend(c, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.history && t.history.length>=1)})()`, 'tour validé chez B', 90);
-  ok(true, 'B : tour validé et enregistré dans le groupe');
-  c.close();
+  /* ---- B : la roue arrive EN DIRECT, accueil reste ouvert depuis l'inscription ---- */
+  await attend(cB, `(window.__akApp.getState().tours.length === 1 && !!window.__akApp.getState().tours[0].sync)`, 'roue recue en direct chez B', 90);
+  ok(true, 'B : la roue partagee par A arrive en direct, sans relance ni geste (ecoute native)');
+  await attend(cB, `${corps}.includes('Taches')`, 'accueil de B repeint en direct', 30);
+  ok(true, 'B : l\'ecran ouvert reflete la roue nouvelle (rendu en direct)');
+  await shot('04-b-accueil-roue.png', PKGB);
 
-  /* ---- A : le tour de B arrive ---- */
-  await restaurer('akiA2');
-  c = await cdp();
-  await attend(c, `(window.AkSync && AkSync.actif())`, 'A reconnecté pour la réception', 90);
-  await attend(c, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.history && t.history.length>=1)})()`, 'tour de B reçu chez A', 90);
-  ok(true, 'A : le tour validé par Bob est arrivé en direct (historique à jour)');
+  /* ---- Conflit : A et B ouvrent la MEME case et valident en meme temps ---- */
+  await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cA, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier A');
+  await clic(cA, CASE(0), 'case 1 (A)');
+  await attend(cA, `${corps}.includes('Valider ce tour')`, 'case 1 ouverte chez A');
+  await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cB, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier B');
+  await clic(cB, CASE(0), 'case 1 (B)');
+  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 1 ouverte chez B');
+  await Promise.all([
+    clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)'),
+    clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B)')
+  ]);
+  await attend(cA, `${NBHIST} === 1`, 'historique A = 1 tour', 90);
+  await attend(cB, `${NBHIST} === 1`, 'historique B = 1 tour', 90);
+  const hA = await cA.ev(HIST), hB = await cB.ev(HIST);
+  ok(hA === hB, 'conflit : un seul tour retenu, historiques identiques des deux cotes (premier gagnant)');
+  const oA = await cA.ev(OUVERTS), oB = await cB.ev(OUVERTS);
+  ok(oA === oB, 'conflit : le perdant a adopte le resultat officiel (cases ouvertes identiques)');
+  const auteur = (await cA.ev(`(window.__akApp.getState().tours[0].history[0]||{}).auteur || ''`));
+  ok(auteur.length > 0, 'conflit : le tour retenu est signe par son auteur (' + (auteur === (await cA.ev(`window.AkSync && AkSync.uid && AkSync.uid()`)) ? 'A' : 'B') + ')');
+
+  /* ---- Ecoute live, calendrier ouvert chez A : B valide une autre case ---- */
+  await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cA, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier A (case 2)');
+  await clic(cB, CASE(1), 'case 2 (B)');
+  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 2 ouverte chez B');
+  await clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B, seul)');
+  await attend(cB, `${NBHIST} === 2`, 'historique B = 2 tours', 90);
+  ok(true, 'B : second tour valide');
+  await attend(cA, `${NBHIST} === 2`, 'historique A = 2 tours (recu en direct)', 90);
+  ok(true, 'A : le tour de B arrive en direct, calendrier reste ouvert, sans relance');
+  await shot('05-a-calendrier-direct.png', PKGA);
+
+  /* ---- Revocation : A (organisateur) retire B du groupe ---- */
+  await aller(cA, 'home');
+  await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
+  await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
+  await attend(cA, `!!document.querySelector('[data-act="syexclure"]')`, 'bouton Retirer present');
+  await clic(cA, clicSel('[data-act="syexclure"]'), 'Retirer Bob');
+  await attend(cA, `!!document.querySelector('.dlg [data-dlg="1"]')`, 'confirmation de retrait');
+  await clic(cA, clicSel('.dlg [data-dlg="1"]'), 'confirmer le retrait');
+  await attend(cA, `${corps}.includes('Membre retiré') || !${corps}.includes('Bob')`, 'Bob retire de la liste', 60);
+  ok(true, 'A : Bob retire du groupe (revocation)');
+
+  /* ---- B, toujours ouvert : tente de valider -> refus visible, donnees conservees ---- */
+  await sleep(3);
+  await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B (case 3)');
+  await clic(cB, CASE(2), 'case 3 (B)');
+  await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez B');
+  await clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B, exclu)');
+  await attend(cB, `(function(){var t=window.__akApp.getState().tours[0];return !!(t && t.sync && t.sync.retire)})()`, 'roue marquee hors synchro chez B', 90);
+  ok(true, 'B : ecriture refusee apres exclusion, roue marquee hors synchro (visible)');
+  ok((await cB.ev(NBHIST)) === 2, 'B : historique local intact apres le refus (2 tours, rien perdu)');
+  ok((await cB.ev(`window.__akApp.getState().tours.length`)) === 1, 'B : la roue continue en local');
+  await shot('06-b-exclu-local.png', PKGB);
+
+  /* ---- A valide la case 3 : B ne recoit plus rien ---- */
+  await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
+  await attend(cA, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier A (case 3)');
+  await clic(cA, CASE(2), 'case 3 (A)');
+  await attend(cA, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez A');
+  await clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)');
+  await attend(cA, `${NBHIST} === 3`, 'historique A = 3 tours', 90);
+  ok(true, 'A : troisieme tour valide apres exclusion de B');
+  await sleep(15);
+  ok((await cB.ev(NBHIST)) === 2, 'B : plus aucune reception apres exclusion (15 s d\'observation)');
+
   const crash = sh('adb logcat -d -b crash -s AndroidRuntime:E || true');
-  ok(!/FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(crash), 'aucun plantage du processus de l\'appli');
-  c.close();
+  ok(!/FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(crash), 'aucun plantage des deux processus de l\'appli');
+  cA.close(); cB.close();
   fs.writeFileSync(REGLES, reglesOrig);
   fini = true; console.log('Sync e2e OK');
 })().catch(e => { try { if (reglesOrig) fs.writeFileSync(REGLES, reglesOrig); } catch (x) { } arret(e.stack || e.message); });

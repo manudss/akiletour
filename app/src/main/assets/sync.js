@@ -61,7 +61,7 @@
           return emu({ apiKey: k.current_key, appId: c.client_info.mobilesdk_app_id, projectId: j.project_info.project_id });
       }
     } catch (e) { }
-    var g = function (nom) { var m = t.match(new RegExp(nom + '\\s*[=:]\\s*["\']?([A-Za-z0-9_\\-:.]+)')); return m && m[1]; };
+    var g = function (nom) { var m = t.match(new RegExp('(?:' + nom + ')\\s*[=:]\\s*["\']?([A-Za-z0-9_\\-:.]+)')); return m && m[1]; };
     var apiKey = g('apiKey|api_key|current_key'), appId = g('appId|mobilesdk_app_id|app_id'), projectId = g('projectId|project_id');
     if (apiKey && appId && projectId) return emu({ apiKey: apiKey, appId: appId, projectId: projectId });
     return null;
