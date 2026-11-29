@@ -294,7 +294,8 @@ jobs:
           [ "$aabgot" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte AAB inattendue: $aabgot"; exit 1; }
           "$BT/aapt2" dump badging release/akiletour.apk | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           java -jar "$BUNDLETOOL" validate --bundle="release/akiletour-$VERSION_NAME.aab"
-          java -jar "$BUNDLETOOL" build-apks --bundle="release/akiletour-$VERSION_NAME.aab" --output="$RUNNER_TEMP/test.apks" --mode=universal --ks="$KEYSTORE" --ks-pass=env:KEYSTORE_PASS --ks-key-alias="${{ secrets.AKILETOUR_KEY_ALIAS }}"
+          printf %s "$KEYSTORE_PASS" > "$RUNNER_TEMP/ks.pass"
+          java -jar "$BUNDLETOOL" build-apks --bundle="release/akiletour-$VERSION_NAME.aab" --output="$RUNNER_TEMP/test.apks" --mode=universal --ks="$KEYSTORE" --ks-pass=file:$RUNNER_TEMP/ks.pass --ks-key-alias="${{ secrets.AKILETOUR_KEY_ALIAS }}"
           unzip -l "$RUNNER_TEMP/test.apks" | grep -q universal.apk
           (cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           echo "REPETITION OK: version $VERSION_NAME code $VERSION_CODE, empreinte conforme, AAB valide, APK universel généré. Rien publié."
