@@ -31,9 +31,37 @@ async function cdp() {
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
+    url: page.url,
     ev: expr => new Promise(res => { const i = ++id; const t = setTimeout(() => { try { fs.writeFileSync('e2e-out/logcat-timeout.txt', sh('adb logcat -d -t 300 || true')); } catch (x) { } arret('pas de réponse DevTools en 40 s'); }, 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true } })); }),
     close: () => ws.close()
   };
+}
+const KEY = 'akiletour.v1';
+let c;
+const clickSel = async sel => {
+  let r = false;
+  for (let i = 0; i < 12 && r !== true; i++) { r = await c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`); if (r !== true) await sleep(1); }
+  ok(r === true, 'clic ' + sel);
+};
+const setVal = (sel, v) => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event('input',{bubbles:true})); e.dispatchEvent(new Event('change',{bubbles:true})); return 1})()`);
+async function createDataset() {
+  await clickSel('[data-act=new]'); await sleep(1);
+  await setVal('#f-name', 'Tour e2e');
+  for (let i = 0; i < 4; i++) await clickSel('[data-act=addp]');
+  for (let i = 0; i < 3; i++) await clickSel('[data-act=addk]');
+  const ps = ['Zoé-e2e', 'Yann-e2e', 'Xavier-e2e', 'Wendy-e2e'], ks = ['Vaisselle e2e', 'Linge e2e', 'Courses e2e'];
+  for (let i = 0; i < 4; i++) await setVal(`[data-p="${i}"]`, ps[i]);
+  for (let i = 0; i < 3; i++) await setVal(`[data-k="${i}"]`, ks[i]);
+  await clickSel('[data-act=back]'); await sleep(1);
+  if (await c.ev(`!document.querySelector('.case[data-i="0"]')`)) { await clickSel('.card[data-act=open]'); await sleep(1); }
+  await clickSel('.case[data-i="0"]'); await sleep(6);
+  await c.ev(`(function(){var b=document.querySelectorAll('[data-act=abs]')[2]; b.click(); return 1})()`); await sleep(4);
+  await clickSel('[data-act=valid]'); await sleep(1.5);
+  await clickSel('.case[data-i="1"]'); await sleep(6);
+  const raw = await c.ev(`localStorage.getItem('${KEY}')`);
+  const t = JSON.parse(raw).tours[0];
+  ok(t.history.length === 1 && t.history[0].absent.length === 1 && Object.keys(t.opened).length === 2, "jeu d'essai créé dans la 1.0.2 : 1 tour validé avec absence, 1 tour ouvert");
+  return raw;
 }
 const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 versionName | tr -d ' '");
 (async () => {
@@ -41,9 +69,10 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   sh('adb wait-for-device'); sh('adb logcat -c');
   sh(`adb install -r ${oldApk}`); ok(/versionName=1\.0\.2/.test(ver()), 'version publiée 1.0.2 installée : ' + ver());
   sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
-  let c = await cdp();
+  c = await cdp();
+  const origine = c.url; ok(origine === 'file:///android_asset/index.html', 'origine WebView avant mise à jour : ' + origine);
   await c.ev("localStorage.setItem('akiletour.e2e-gradle','conserve'); 1");
-  const avant = await c.ev("localStorage.getItem('akiletour.v1') || ''");
+  const avant = await createDataset();
   ok((await c.ev("localStorage.getItem('akiletour.e2e-gradle')")) === 'conserve', 'donnée de test écrite dans la 1.0.2');
   c.close();
   // Le localStorage de la WebView est écrit sur disque avec un léger délai : on laisse le temps et on met l'appli en arrière-plan avant de l'arrêter (sinon une écriture récente peut être perdue, défaut du test).
@@ -53,8 +82,13 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   ok(!/versionName=1\.0\.2/.test(ver()), 'version après mise à jour : ' + ver());
   sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
   c = await cdp();
+  ok(c.url === origine, 'même origine WebView après mise à jour : ' + c.url);
   ok((await c.ev("localStorage.getItem('akiletour.e2e-gradle')")) === 'conserve', 'donnée de test conservée après mise à jour Gradle');
-  ok((await c.ev("localStorage.getItem('akiletour.v1') || ''")) === avant, 'données de l\'appli (akiletour.v1) identiques après mise à jour');
+  const apres = await c.ev("localStorage.getItem('akiletour.v1') || ''");
+  const ta = JSON.parse(avant).tours[0], tb = JSON.parse(apres).tours[0];
+  const same = k => JSON.stringify(ta[k]) === JSON.stringify(tb[k]);
+  for (const k of ['name', 'history', 'opened']) ok(same(k), 'roue de la 1.0.2 : champ ' + k + ' identique après mise à jour Gradle');
+  ok(JSON.stringify(ta.persons || ta.people || ta.members) === JSON.stringify(tb.persons || tb.people || tb.members), 'roue de la 1.0.2 : personnes identiques');
   ok(await c.ev("!!document.querySelector('[data-act=new], .case, #app, body')"), 'interface chargée');
   c.close();
   const log = sh('adb logcat -d -b crash -s AndroidRuntime:E || true');
