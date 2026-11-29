@@ -25,7 +25,9 @@ async function cdp(soft) {
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
   let sock = '';
   for (let i = 0; i < 20 && !sock; i++) {
-    sock = sh("adb shell cat /proc/net/unix | grep webview_devtools_remote_ | awk '{print $NF}' | head -1 || true").replace('@', '');
+    // Le socket DevTools de CETTE appli (webview_devtools_remote_<pid>) : sur l'API 36 d'autres processus WebView peuvent exposer un socket, le premier de la liste n'est pas forcément le bon.
+    const apid = pid.split(/\s+/)[0];
+    sock = sh("adb shell cat /proc/net/unix | grep '" + (i < 12 ? 'webview_devtools_remote_' + apid + '$' : 'webview_devtools_remote_') + "' | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
   }
   if (soft && sock === '') return null;
