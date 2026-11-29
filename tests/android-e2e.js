@@ -311,15 +311,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   ok(model.model === true && model.tours.every(t => t.history.length === 0 && Object.keys(t.opened).length === 0) && model.tours.find(t => t.name === 'Cal e2e').cal.start === null, 'export modèle : sans historique, mode dates gardé, date de départ vide');
   const modelTxt = await c.ev("document.getElementById('io').value");
   shotF('cal-6-export');
-  const importTxt = async txt => {
-    await clickSel('[data-dlg="0"]'); await sleep(0.5); await clickSel('[data-dlg="2"]'); await sleep(0.5);
+  const importTxt = async (txt, fromIo) => {
+    if (!fromIo) { await clickSel('[data-dlg="0"]'); await sleep(0.5); } await clickSel('[data-dlg="2"]'); await sleep(0.5);
     await c.ev(`(function(){var e=document.getElementById('io-in'); e.value=${JSON.stringify(txt)}; e.dispatchEvent(new Event('input',{bubbles:true})); return 1})()`);
     await clickSel('[data-dlg="1"]'); await sleep(0.7); await clickSel('[data-dlg="1"]'); await sleep(1);
   };
   await importTxt(fullTxt);
   let s2 = await stateF();
   ok(s2.tours.length === nT0 * 2 && s2.tours.filter(t => t.cal && t.cal.type === 'dates').length === 2 && s2.tours.filter(t => /^Cal e2e/.test(t.name)).every(t => t.history.length >= 1), 'import complet : roues ajoutées, mode dates et historiques conservés');
-  await homeF(); await clickSel('[data-act=io]'); await sleep(0.5); await importTxt(modelTxt);
+  await homeF(); await clickSel('[data-act=io]'); await sleep(0.5); await importTxt(modelTxt, true);
   s2 = await stateF();
   const imp = s2.tours.filter(t => /^Cal e2e/.test(t.name) && t.history.length === 0);
   ok(imp.length === 1 && imp[0].cal.type === 'dates', 'import modèle : roue en mode dates ajoutée sans historique');
