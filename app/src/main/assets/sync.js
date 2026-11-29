@@ -322,6 +322,10 @@
   }
   function appliquerValidation(t, rr) {
     rr.validated = true; rr.syncSource = true;
+    /* Déduplication par numéro : l'écoute live peut avoir déjà adopté notre propre écriture
+       (instantané local de la transaction avant sa confirmation) — sans filtre, le tour
+       gagnant apparaissait deux fois dans l'historique. */
+    t.history = t.history.filter(function (x) { return x.n !== rr.n; });
     t.history.push(rr);
     A().save(); A().go('cal', t.id);
   }

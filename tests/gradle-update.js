@@ -2,13 +2,16 @@
    Vérifie : l'installation par-dessus réussit (même signature), la version change, les données locales (localStorage de la WebView) sont conservées, l'appli démarre, aucun plantage du processus de l'appli. */
 const { execSync } = require('child_process'), fs = require('fs');
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
+let dernierDemarrage = '';
 const arret = m => {
-  /* Diagnostic honnête à tout point d'échec : processus, plantages, logcat, capture. */
+  /* Diagnostic honnête à tout point d'échec : sortie du dernier am start, processus,
+     plantages, logcat filtré sur le lancement et l'appli, capture. */
   try {
-    fs.writeFileSync('e2e-out/maj-diag.txt', m + '\n-- pidof --\n' + sh('adb shell pidof app.akiletour || true')
+    fs.writeFileSync('e2e-out/maj-diag.txt', m + '\n-- dernier am start --\n' + dernierDemarrage
+      + '\n-- pidof --\n' + sh('adb shell pidof app.akiletour || true')
       + '\n-- ps --\n' + sh('adb shell ps -A | grep -i akiletour || true')
-      + '\n-- crash --\n' + sh('adb logcat -d -b crash -t 100 || true')
-      + '\n-- logcat --\n' + sh('adb logcat -d -t 300 | tail -120 || true'));
+      + '\n-- crash --\n' + sh('adb logcat -d -b crash -t 200 || true')
+      + '\n-- logcat lancement/appli --\n' + sh("adb logcat -d -t 2000 | grep -iE 'akiletour|ActivityTaskManager|AndroidRuntime|Start proc|Force stopping|died' | tail -80 || true"));
   } catch (x) { }
   try { fs.writeFileSync('e2e-out/maj-echec.png', execSync('adb exec-out screencap -p', { maxBuffer: 64 * 1024 * 1024 })); } catch (x) { }
   console.error('ECHEC: ' + m); process.exit(1);
@@ -78,7 +81,8 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   const [oldApk, newApk] = [process.env.OLD_APK, process.env.NEW_APK];
   sh('adb wait-for-device'); sh('adb logcat -c');
   sh(`adb install -r ${oldApk}`); ok(/versionName=1\.0\.2/.test(ver()), 'version publiée 1.0.2 installée : ' + ver());
-  sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
+  dernierDemarrage = sh('adb shell am start -n app.akiletour/.MainActivity || true');
+  await sleep(6);
   c = await cdp();
   const origine = c.url; ok(origine === 'file:///android_asset/index.html', 'origine WebView avant mise à jour : ' + origine);
   await c.ev("localStorage.setItem('akiletour.e2e-gradle','conserve'); 1");
@@ -94,7 +98,9 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   sh('adb shell am force-stop app.akiletour');
   const out = sh(`adb install -r ${newApk}`); ok(/Success/.test(out), "installation par-dessus la 1.0.2 réussie (même signature) : " + out);
   ok(!/versionName=1\.0\.2/.test(ver()), 'version après mise à jour : ' + ver());
-  sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
+  dernierDemarrage = sh('adb shell am start -n app.akiletour/.MainActivity || true');
+  console.log('note: am start après maj : ' + dernierDemarrage.replace(/\n/g, ' | '));
+  await sleep(6);
   c = await cdp();
   ok(c.url === origine, 'même origine WebView après mise à jour : ' + c.url);
   ok((await c.ev("localStorage.getItem('akiletour.e2e-gradle')")) === 'conserve', 'donnée de test conservée après mise à jour Gradle');

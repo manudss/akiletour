@@ -49,18 +49,7 @@ async function cdpPour(pkg, port) {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('WebSocket')); setTimeout(() => rej(new Error('WebSocket non ouverte')), 20000); });
   let id = 0; const wait = {};
-  const sendRaw = (method, params) => { const i = ++id; ws.send(JSON.stringify({ id: i, method, params })); };
-  /* Espion de synchro installé à chaque chargement de document : intercepte les affectations de
-     window.__syncRes/__syncEvt par sync.js et journalise chaque réponse et événement (preuves de
-     diagnostic, sans toucher au comportement). */
-  sendRaw('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){
-    if (window.__syncSpy) return; Object.defineProperty(window,'__syncSpy',{value:true});
-    window.__synclog = [];
-    var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
-    var res = null, evt = null;
-    Object.defineProperty(window, '__syncRes', { configurable: true, get: function(){ return res; }, set: function(f){ res = function(cb, json){ cap('res', json); return f && f.apply(this, arguments); }; } });
-    Object.defineProperty(window, '__syncEvt', { configurable: true, get: function(){ return evt; }, set: function(f){ evt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return f && f.apply(this, arguments); }; } });
-  })();` });
+
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   const ev = expr => new Promise(res => {
     const i = ++id;
@@ -93,6 +82,15 @@ async function clic(c, expr, nom) {
   console.log('ok: clic « ' + nom + ' »');
 }
 const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'); };
+/* Espion de synchro : enveloppe __syncRes/__syncEvt du document courant (après chargement de
+   sync.js) et journalise réponses et événements du pont. Sans effet sur le comportement. */
+const instrumenter = c => c.evDouce(`(function(){
+  window.__synclog = window.__synclog || [];
+  var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
+  if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', json); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
+  if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
+  return true; })()`, 8);
+
 /* Reconnecte le pilotage d'une appli si son WebView a ete gelee ou tuee en arriere-plan. */
 async function vivant(cli, pkg, port) {
   if (cli) { const v = await cli.evDouce('1+1', 6); if (v === 2) return cli; console.log('note: ' + pkg + ' ne repondait plus, reconnexion du pilotage'); }
@@ -163,6 +161,7 @@ async function diag() {
   /* ---- A : creation guidee du groupe ---- */
   avantPlan(PKGA); await sleep(2);
   cA = await cdpPour(PKGA, 9222);
+  await instrumenter(cA);
   await attend(cA, `${corps}.includes('Taches')`, 'roue « Taches » visible');
   ok(true, 'A : roue locale « Taches » affichee');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
@@ -195,6 +194,7 @@ async function diag() {
   /* ---- B : rejoint avec le bloc, A restant ouvert ---- */
   avantPlan(PKGB); await sleep(2);
   cB = await cdpPour(PKGB, 9223);
+  await instrumenter(cB);
   await clic(cB, clicSel('[data-act="sync"]'), 'Synchronisation (B)');
   await attend(cB, `${corps}.includes('Rejoindre')`, 'ecran synchro (B)');
   await clic(cB, clicSel('[data-act="syrejoindre"]'), 'Rejoindre un groupe');
@@ -207,6 +207,7 @@ async function diag() {
 
   /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
   cA = await vivant(cA, PKGA, 9222);
+  await instrumenter(cA);
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
@@ -233,6 +234,7 @@ async function diag() {
 
   /* ---- Conflit : A et B ouvrent la MEME case et valident en meme temps ---- */
   cA = await vivant(cA, PKGA, 9222);
+  await instrumenter(cA);
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cA, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier A');
   await clic(cA, CASE(0), 'case 1 (A)');
@@ -268,6 +270,7 @@ async function diag() {
 
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */
   cA = await vivant(cA, PKGA, 9222);
+  await instrumenter(cA);
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
