@@ -53,7 +53,9 @@
       state = JSON.parse(raw);
     } catch (e) { state = null; }
     if (!state || state.v !== 1 || !Array.isArray(state.tours)) state = { v: 1, tours: [] };
+    var needSave = state.tours.some(function (t) { return t.tasks.some(function (k) { return !k.id; }); });
     state.tours.forEach(ensureColors);
+    if (needSave) { try { save(); } catch (e) { } }   // migration : les ids sont enregistrés tout de suite, sinon ils changeraient à chaque lancement
     if (!Array.isArray(state.known)) { state.known = []; state.tours.forEach(mergeKnown); }
   }
   function freeColor(list, used) {
@@ -61,7 +63,32 @@
     return list[used.length % list.length];
   }
   /* Chaque personne et chaque tâche garde sa couleur : pastel pour les personnes, vives pour les tâches. */
+  /* Identité stable des options : chaque option a un id ; chaque tour garde une copie (topts) de ses options au moment du tirage.
+     Les résultats désignent une option par son rang DANS cette copie, jamais dans la liste actuelle. */
+  function snapTasks(t) { return t.tasks.map(function (k) { return { id: k.id, name: k.name, icon: k.icon, color: k.color }; }); }
+  function ensureIds(t) {
+    var seen = {};
+    t.tasks.forEach(function (k) { if (!k.id || seen[k.id]) k.id = uid(); seen[k.id] = 1; });
+    var done = [];
+    function mig(r) {
+      if (!r || typeof r !== 'object' || done.indexOf(r) >= 0) return; done.push(r);
+      if (!Array.isArray(r.topts)) { r.topts = snapTasks(t); if (r.tcolors) r.topts.forEach(function (o, i) { if (r.tcolors[i]) o.color = r.tcolors[i]; }); }
+    }
+    (t.history || []).forEach(mig); Object.keys(t.opened || {}).forEach(function (k) { mig(t.opened[k]); });
+  }
+  /* Historique relu avec les rangs actuels des options (par id) : une option retirée n'a plus de colonne, les autres gardent leurs comptes. */
+  function normHistory(t) {
+    var cur = {}; t.tasks.forEach(function (k, i) { cur[k.id] = i; });
+    function mapSl(r, sl) { if (sl.type !== 'task') return sl; var o = r.topts && r.topts[sl.task], i = o ? cur[o.id] : sl.task; return i === undefined ? null : { type: 'task', task: i }; }
+    return t.history.map(function (r) {
+      var c = {}; for (var k in r) c[k] = r[k];
+      c.slots = (r.slots || []).map(function (sl) { return mapSl(r, sl); }).filter(Boolean);
+      c.assign = {}; for (var pid in (r.assign || {})) c.assign[pid] = r.assign[pid].map(function (sl) { return mapSl(r, sl); }).filter(Boolean);
+      return c;
+    });
+  }
   function ensureColors(t) {
+    ensureIds(t);
     /* Anciennes roues : les couleurs de tâches venaient d'une palette commune, elles passent une fois à la palette du thème.
        Les tours déjà ouverts gardent leurs couleurs (copie faite à l'ouverture). */
     if (t.palV !== 2) { t.tasks.forEach(function (k) { delete k.color; }); t.palV = 2; }
@@ -164,21 +191,8 @@
     /* Ordre précis : la suite du cycle suit le nouvel ordre ; le point de départ et les tours déjà faits ne bougent pas. */
     if (t.mode === 'ordre' && t.plan && t.plan.order.length === t.people.length) t.plan.order = t.people.map(function (p) { return p.id; });
   }
-  /* Les résultats enregistrés désignent les options par leur rang : on les renumérote pour qu'elles gardent leur nom et leur couleur. */
-  function reorderTasks(t, from, to) {
-    var n = t.tasks.length, idx = []; for (var i = 0; i < n; i++) idx.push(i);
-    moveItem(idx, from, to);                       // idx[nouveau rang] = ancien rang
-    var newOf = {}; idx.forEach(function (old, nw) { newOf[old] = nw; });
-    moveItem(t.tasks, from, to);
-    var seen = [];
-    function fix(r) {
-      if (!r || seen.indexOf(r) >= 0) return; seen.push(r);
-      (r.slots || []).forEach(function (sl) { if (sl.type === 'task' && newOf[sl.task] !== undefined) sl.task = newOf[sl.task]; });
-      for (var pid in (r.assign || {})) r.assign[pid].forEach(function (sl) { if (sl.type === 'task' && newOf[sl.task] !== undefined) sl.task = newOf[sl.task]; });
-      if (r.tcolors) r.tcolors = idx.map(function (old) { return r.tcolors[old]; });
-    }
-    t.history.forEach(fix); Object.keys(t.opened).forEach(function (k) { fix(t.opened[k]); });
-  }
+  /* Réordonner ne touche pas aux tours passés : ils désignent leurs options par id (copie topts). */
+  function reorderTasks(t, from, to) { moveItem(t.tasks, from, to); }
   function applyReorder(t, kind, from, to) {
     if (from === to) return;
     if (kind === 'p') reorderPeople(t, from, to); else reorderTasks(t, from, to);
@@ -312,10 +326,11 @@
   /* Calcule qui fait quoi avec les seules personnes présentes. Les absents sortent de la roue pour ce tour. */
   function redraw(t, res) {
     var present = res.order.filter(function (id) { return res.absent.indexOf(id) < 0; });
+    if (!res.validated) { res.topts = snapTasks(t); res.tcolors = t.tasks.map(function (k) { return k.color; }); }
     res.assign = {}; res.order.forEach(function (id) { res.assign[id] = []; });
     res.slots = []; res.slotPerson = [];
     if (!present.length || !t.tasks.length) return;
-    var slots = L.buildSlots(present.length, t.tasks.length), shift = L.bestShift(present, slots, res.shift, t.history, t.tasks.length, res.absent), by = L.assign(present, slots, shift).byPerson;
+    var slots = L.buildSlots(present.length, t.tasks.length), shift = L.bestShift(present, slots, res.shift, normHistory(t), t.tasks.length, res.absent), by = L.assign(present, slots, shift).byPerson;
     res.slots = slots.map(function (s) { return { type: s.type, task: s.task }; });
     slots.forEach(function (s, i) { for (var pid in by) if (by[pid].indexOf(s) >= 0) res.slotPerson[i] = pid; });
     for (var pid in by) res.assign[pid] = by[pid].map(function (s) { return { type: s.type, task: s.task }; });
@@ -331,7 +346,7 @@
       n: n, absent: [], validated: false, ts: Date.now(), order: t.plan.order.slice(), shift: L.currentShift(t.plan),
       names: t.people.reduce(function (o, p) { o[p.id] = p.name; return o; }, {}),
       pcolors: t.people.reduce(function (o, p) { o[p.id] = p.color; return o; }, {}),
-      tcolors: t.tasks.map(function (k) { return k.color; }), planBefore: planBefore
+      tcolors: t.tasks.map(function (k) { return k.color; }), topts: snapTasks(t), planBefore: planBefore
     };
     redraw(t, res);
     t.plan = L.advance(t.plan, ids, slots, t.mode, Math.random);
@@ -342,8 +357,9 @@
   function slotInfo(t, res, i) {
     var s = res.slots[i];
     if (s.type === 'rest') { var k = 0; for (var j = 0; j < i; j++) if (res.slots[j].type === 'rest') k++; return { name: 'Repos ' + (k + 1), icon: 'Lit', color: REST_COLOR }; }
-    var tk = t.tasks[s.task] || { name: '?', icon: 'Roue' };
-    return { name: tk.name, icon: tk.icon, color: (res.tcolors && res.tcolors[s.task]) || PAL[s.task % PAL.length] };
+    var sn = (res.topts && res.topts[s.task]) || null, live = sn && t.tasks.filter(function (k) { return k.id === sn.id; })[0];
+    var tk = live || sn || t.tasks[s.task] || { name: '?', icon: 'Roue' };
+    return { name: tk.name, icon: tk.icon || (sn && sn.icon) || 'Roue', color: (res.tcolors && res.tcolors[s.task]) || (sn && sn.color) || PAL[s.task % PAL.length] };
   }
   function ink(hex) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#1b1b1b' : '#fff'; }
   function pt(r, a) { var x = a * Math.PI / 180; return [(r * Math.sin(x)).toFixed(2), (-r * Math.cos(x)).toFixed(2)]; }
@@ -455,7 +471,7 @@
     return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" role="img" aria-label="Répartition des options">' + o + '<text x="50" y="55" text-anchor="middle" font-size="18" font-weight="700" fill="#004d52">' + tot + '</text></svg>';
   }
   function renderHist() {
-    var t = tour(), th = theme(t), st = L.stats(t.history, t.people, t.tasks), n = t.history.length;
+    var t = tour(), th = theme(t), st = L.stats(normHistory(t), t.people, t.tasks), n = t.history.length;
     var ids = t.people.map(function (p) { return p.id; }), cols = t.tasks.map(function (k) { return k.color || '#888'; });
     var perTask = t.tasks.map(function (k, i) { return t.people.reduce(function (x, p) { return x + st[p.id].tasks[i]; }, 0); });
     var rests = t.people.reduce(function (x, p) { return x + st[p.id].rests; }, 0), abs = t.people.reduce(function (x, p) { return x + st[p.id].absent; }, 0);
@@ -483,7 +499,7 @@
       }).join('') + '<div class="leg2">' + t.tasks.map(function (k, i) { return '<span><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + '</span>'; }).join('') + '</div></div>';
     }
     /* Paliers */
-    var bd = L.badges(t.history, ids, t.tasks.length, t.cases); if (dm) bd.collective = bd.collective.filter(function (b) { return b.id !== 'half' && b.id !== 'full'; }); var names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });
+    var bd = L.badges(normHistory(t), ids, t.tasks.length, t.cases); if (dm) bd.collective = bd.collective.filter(function (b) { return b.id !== 'half' && b.id !== 'full'; }); var names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });
     var got = bd.collective.filter(function (b) { return b.ok; }).length + bd.persons.filter(function (b) { return b.who.length; }).length, tot = bd.collective.length + bd.persons.length;
     h += '<div class="sec-t">Paliers (' + got + '/' + tot + ')</div><div class="badges">' + bd.collective.map(function (b) {
       return '<div class="badge' + (b.ok ? ' on' : '') + '"><span class="bi">' + ic(b.id === 'fair' ? 'Roue' : b.id === 'together' ? 'Groupe' : b.id === 'full' ? 'Couronne' : b.id === 'half' ? 'Calendrier' : 'Étoile', 26, b.ok ? '#fff' : '#9a9a9a') + '</span><b>' + esc(b.label) + '</b><small>' + (b.ok ? 'Débloqué' : esc(b.desc) + (b.goal > 1 ? ' (' + b.cur + '/' + b.goal + ')' : '')) + '</small></div>';
@@ -497,7 +513,7 @@
     h += '<ul class="list">' + t.history.slice().reverse().map(function (r) {
       var parts = Object.keys(r.assign).map(function (pid) {
         var nm = r.names[pid] || '?';
-        return esc(nm) + ' : ' + r.assign[pid].map(function (s) { return s.type === 'rest' ? 'repos' : esc((t.tasks[s.task] || { name: '?' }).name); }).join(', ') + (r.absent.indexOf(pid) >= 0 ? ' (absent)' : '');
+        return esc(nm) + ' : ' + r.assign[pid].map(function (s) { return s.type === 'rest' ? 'repos' : esc(slotInfo(t, r, Math.max(0, (r.slots || []).findIndex(function (x) { return x.type === s.type && x.task === s.task; }))).name); }).join(', ') + (r.absent.indexOf(pid) >= 0 ? ' (absent)' : '');
       });
       return '<li><span class="who"><b>' + caseLabel(t, r.n) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
     }).join('') + '</ul>';
@@ -612,7 +628,7 @@
     else if (a === 'sugg') { t.people.push({ id: uid(), name: el.getAttribute('data-n') }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'forget') { var nn = el.getAttribute('data-n'); state.known = state.known.filter(function (x) { return x !== nn; }); save(); renderEdit(); }
     else if (a === 'delp') { if (t.people.length > 1) { t.people.splice(i, 1); t.plan = null; save(); renderEdit(); } else toast('Il faut au moins une personne'); }
-    else if (a === 'addk') { t.tasks.push({ name: 'Option ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
+    else if (a === 'addk') { t.tasks.push({ id: uid(), name: 'Option ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette option ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une option'); }
     else if (a === 'ikon') {
       dialog('Icône de l\'option', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);

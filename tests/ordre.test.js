@@ -29,7 +29,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   await click('[data-act=cal]'); await p.waitForSelector('.case.next');
   await click('.case.next'); await wait(3500); await p.evaluate(() => document.querySelector('[data-act=valid]').click()); await wait(200);
   // résultat enregistré, décrit par nom d'option et par personne
-  const desc = t => { const r = (t.history[0]); const o = {}; for (const pid in r.assign) { o[r.names[pid]] = r.assign[pid].map(s => s.type === 'rest' ? 'repos' : t.tasks[s.task].name + '/' + r.tcolors[s.task]); } return JSON.stringify(o); };
+  const desc = t => { const r = (t.history[0]); const o = {}; for (const pid in r.assign) { o[r.names[pid]] = r.assign[pid].map(s => s.type === 'rest' ? 'repos' : r.topts[s.task].name + '/' + r.tcolors[s.task]); } return JSON.stringify(o); };
   let t0 = await st(); const before = desc(t0);
   const colorsByName = t0.tasks.reduce((o, k) => (o[k.name] = k.color, o), {});
   // réordonner les options : glisser-déposer réel (souris) de la 1re vers la dernière place
