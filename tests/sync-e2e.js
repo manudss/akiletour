@@ -87,7 +87,7 @@ const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent
    sync.js) et journalise réponses et événements du pont. Sans effet sur le comportement. */
 const instrumenter = c => c.evDouce(`(function(){
   window.__synclog = window.__synclog || [];
-  var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
+  var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', json); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8);
@@ -276,6 +276,11 @@ async function diag() {
   const auteur = (await cA.ev(`(window.__akApp.getState().tours[0].history[0]||{}).auteur || ''`));
   ok(auteur.length > 0, 'conflit : le tour retenu est signe par son auteur (' + (auteur === (await cA.ev(`window.AkSync && AkSync.uid && AkSync.uid()`)) ? 'A' : 'B') + ')');
 
+  /* Le flux de validation du perdant (transaction refusee puis adoption) peut rester en vol
+     plusieurs secondes apres les assertions d'historique (ecoute plus rapide) : attendre
+     qu'il ait navigue au calendrier avant de poursuivre. */
+  await attend(cB, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier B (flux de validation termine)', 90);
+
   /* ---- Ecoute live, calendrier ouvert chez A : B valide une autre case ---- */
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cA, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier A (case 2)');
@@ -286,6 +291,7 @@ async function diag() {
   ok(true, 'B : second tour valide');
   await attend(cA, `${NBHIST} === 2`, 'historique A = 2 tours (recu en direct)', 90);
   ok(true, 'A : le tour de B arrive en direct, calendrier reste ouvert, sans relance');
+  await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B apres son second tour (flux termine)', 90);
   await shot('05-a-calendrier-direct.png', PKGA);
 
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */

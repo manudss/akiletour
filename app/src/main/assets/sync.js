@@ -203,6 +203,14 @@
     }
   }
 
+  /* Comparaison insensible a l'ordre des cles : le transit Firestore/Java ne le conserve pas,
+     et un faux ecart declenchait un toast « resultat officiel adopte » chez le gagnant. */
+  function canonJson(x) {
+    return JSON.stringify(x, function (k, v) {
+      return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, kk) { o[kk] = v[kk]; return o; }, {}) : v;
+    });
+  }
+
   function onTours(evt) {
     if (!st.actif) return;
     var t = roueLocale(evt.roue);
@@ -215,7 +223,7 @@
         if (adopterTour(t, doc, true)) { change = true; A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » validée par ' + nomMembre(doc.auteur)); }
       } else {
         var distant = doc.options && doc.options.res;
-        if (distant && JSON.stringify(distant.assign) !== JSON.stringify(local.assign)) {
+        if (distant && canonJson(distant.assign) !== canonJson(local.assign)) {
           adopterTour(t, doc, true); change = true;
           A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » : résultat officiel adopté (' + nomMembre(doc.auteur) + ')');
         } else if (local.syncAttente) { delete local.syncAttente; change = true; }
