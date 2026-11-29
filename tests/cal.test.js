@@ -29,6 +29,9 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   // un jour futur reste verrouillé
   await p.click('.dgrid .case[data-d="2026-11-12"]'); await wait(100);
   assert.ok(!(await p.$('#wheelbox, #bigcase')), 'jour futur non ouvrable');
+  const kids = await p.$$eval('.dgrid > *', e => e.map(x => x.tagName + ':' + x.textContent.trim()));
+  assert.strictEqual(kids.length, 7 + 6 + 30, 'aucun élément hors grille'); assert.strictEqual(kids.filter(k => k.startsWith('BUTTON')).length, 30);
+  assert.strictEqual(await p.$$eval('.dgrid .case', e => e.filter(c => /^\d+$/.test(c.textContent.trim())).length), 30);
   await p.screenshot({ path: SHOT + '/cal-1-jour1.png' });
   // ouvrir la case du jour et valider
   await click('.dgrid .case.next'); await wait(3500);
