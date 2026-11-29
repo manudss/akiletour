@@ -289,3 +289,16 @@ test('paliers : avancement, équilibre, présence (aucun palier sans les tours q
   assert.strictEqual(L.streak(withAbs, 'a'), 2, 'série de présence coupée par l\'absence');
   assert.ok(L.badges(Array.from({ length: 30 }, (_, i) => mk(i)), ids, 3, 30).collective.find(x => x.id === 'full').ok);
 });
+
+test('calendrier par dates : indices, jours ajoutés, grille du mois', () => {
+  const L = require('../app/src/main/assets/logic.js');
+  assert.strictEqual(L.dayIndex('2026-03-28', '2026-03-30'), 2); // passage à l'heure d'été
+  assert.strictEqual(L.dayIndex('2026-10-24', '2026-10-26'), 2); // retour à l'heure d'hiver
+  assert.strictEqual(L.dayIndex('2026-12-30', '2027-01-02'), 3);
+  assert.strictEqual(L.addDays('2026-02-27', 2), '2026-03-01');
+  assert.strictEqual(L.addDays('2028-02-28', 1), '2028-02-29');
+  const g = L.monthGrid(2026, 10); // novembre 2026 : le 1er est un dimanche
+  assert.strictEqual(g.filter(Boolean).length, 30);
+  assert.strictEqual(g.indexOf('2026-11-01'), 6);
+  assert.strictEqual(L.monthGrid(2026, 5)[0], '2026-06-01'); // 1er juin 2026 : lundi
+});
