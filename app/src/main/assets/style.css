@@ -101,3 +101,6 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 .dc.locked{opacity:1;background:#fff!important;color:#6b7a7a;border:2px solid #9bb;box-shadow:none}
 .dc.missed{opacity:1;background:transparent!important;color:#8a8a8a;border:2px dashed #bbb;box-shadow:none}
 .dc.next{color:#fff}
+
+.chip .grip{background:none;border:0;font-size:22px;line-height:1;color:#6b7a7a;padding:6px 8px;min-width:36px;touch-action:none;cursor:grab}
+.chip.drag{box-shadow:0 6px 18px #0004;position:relative;z-index:3;background:#fffbe8}

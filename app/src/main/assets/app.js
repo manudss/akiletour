@@ -130,6 +130,64 @@
   }
 
   /* ---- Réglages ---- */
+  /* Réordonner : personnes (ordre d'affichage et ordre précis) et options. Les tours passés gardent leur résultat. */
+  function configured(t) { return t.people.length > 0 && t.tasks.length > 0; }
+  function moveItem(arr, from, to) { var x = arr.splice(from, 1)[0]; arr.splice(to, 0, x); }
+  function reorderPeople(t, from, to) {
+    moveItem(t.people, from, to);
+    /* Ordre précis : la suite du cycle suit le nouvel ordre ; le point de départ et les tours déjà faits ne bougent pas. */
+    if (t.mode === 'ordre' && t.plan && t.plan.order.length === t.people.length) t.plan.order = t.people.map(function (p) { return p.id; });
+  }
+  /* Les résultats enregistrés désignent les options par leur rang : on les renumérote pour qu'elles gardent leur nom et leur couleur. */
+  function reorderTasks(t, from, to) {
+    var n = t.tasks.length, idx = []; for (var i = 0; i < n; i++) idx.push(i);
+    moveItem(idx, from, to);                       // idx[nouveau rang] = ancien rang
+    var newOf = {}; idx.forEach(function (old, nw) { newOf[old] = nw; });
+    moveItem(t.tasks, from, to);
+    var seen = [];
+    function fix(r) {
+      if (!r || seen.indexOf(r) >= 0) return; seen.push(r);
+      (r.slots || []).forEach(function (sl) { if (sl.type === 'task' && newOf[sl.task] !== undefined) sl.task = newOf[sl.task]; });
+      for (var pid in (r.assign || {})) r.assign[pid].forEach(function (sl) { if (sl.type === 'task' && newOf[sl.task] !== undefined) sl.task = newOf[sl.task]; });
+      if (r.tcolors) r.tcolors = idx.map(function (old) { return r.tcolors[old]; });
+    }
+    t.history.forEach(fix); Object.keys(t.opened).forEach(function (k) { fix(t.opened[k]); });
+  }
+  function applyReorder(t, kind, from, to) {
+    if (from === to) return;
+    if (kind === 'p') reorderPeople(t, from, to); else reorderTasks(t, from, to);
+    save(); renderEdit();
+  }
+  function setupDrag(t) {
+    $app.querySelectorAll('.grip').forEach(function (g) {
+      var kind = g.getAttribute('data-grip'), from = +g.getAttribute('data-i');
+      g.onkeydown = function (e) {
+        var n = kind === 'p' ? t.people.length : t.tasks.length, to = e.key === 'ArrowUp' ? from - 1 : e.key === 'ArrowDown' ? from + 1 : -1;
+        if (to < 0 || to >= n) return; e.preventDefault(); applyReorder(t, kind, from, to);
+        var again = $app.querySelector('.grip[data-grip="' + kind + '"][data-i="' + to + '"]'); if (again) again.focus();
+      };
+      g.onpointerdown = function (e) {
+        e.preventDefault();
+        var row = g.closest('.chip'), list = row.parentNode, rows = [].slice.call(list.children), dragging = true;
+        row.classList.add('drag');
+        var move = function (ev) {
+          if (!dragging) return;
+          if (ev.clientY < 70) window.scrollBy(0, -14); else if (ev.clientY > innerHeight - 70) window.scrollBy(0, 14);
+          var others = [].slice.call(list.children).filter(function (x) { return x !== row; }), before = null;
+          for (var i = 0; i < others.length; i++) { var b = others[i].getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = others[i]; break; } }
+          list.insertBefore(row, before);
+        };
+        var up = function () {
+          if (!dragging) return; dragging = false;
+          document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+          row.classList.remove('drag');
+          var to = [].slice.call(list.children).indexOf(row);
+          applyReorder(t, kind, from, to);
+        };
+        document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+      };
+    });
+  }
   function renderEdit() {
     var t = tour(), th = theme(t);
     var h = '<div class="top"><button data-act="back" aria-label="Retour">‹</button><h1>Réglages</h1></div>';
@@ -146,15 +204,17 @@
     if (isDates(t)) h += '<div class="sec-t">Premier jour</div><div class="row"><input type="date" id="f-start" value="' + calStart(t) + '" aria-label="Premier jour"' + (locked ? ' disabled' : '') + '></div><p class="note">Une case par jour, sans fin. Seule la case du jour s\'ouvre. Un jour non ouvert reste fermé, sans bloquer les suivants.</p>';
     else h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row stepper"><button class="sec" id="f-cm" aria-label="Une case de moins">−</button><input type="number" id="f-cases" min="1" max="100" inputmode="numeric" value="' + t.cases + '" aria-label="Nombre de cases"><button class="sec" id="f-cp" aria-label="Une case de plus">+</button></div>';
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
-    h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
-      return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
-    }).join('') + '<button class="sec fab" data-act="addp">+ Ajouter une personne</button>' + suggestions(t);
-    h += '<div class="sec-t">Options (' + t.tasks.length + ')</div>' + t.tasks.map(function (k, i) {
-      return '<div class="chip"><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Option ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
-    }).join('') + '<button class="sec fab" data-act="addk">+ Ajouter une option</button>';
+    h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + '<div class="olist" data-list="p">' + t.people.map(function (p, i) {
+      return '<div class="chip" data-row="' + i + '"><button class="grip" data-grip="p" data-i="' + i + '" aria-label="Déplacer ' + esc(p.name) + ' (glisser, ou flèches haut et bas)">⠿</button><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
+    }).join('') + '</div><button class="sec fab" data-act="addp">+ Ajouter une personne</button>' + suggestions(t);
+    h += '<div class="sec-t">Options (' + t.tasks.length + ')</div>' + '<div class="olist" data-list="k">' + t.tasks.map(function (k, i) {
+      return '<div class="chip" data-row="' + i + '"><button class="grip" data-grip="k" data-i="' + i + '" aria-label="Déplacer ' + esc(k.name) + ' (glisser, ou flèches haut et bas)">⠿</button><span class="dot" style="background:' + k.color + '"></span><input type="text" data-k="' + i + '" value="' + esc(k.name) + '" aria-label="Option ' + (i + 1) + '"><button class="sec" data-act="ikon" data-i="' + i + '" aria-label="Icône de ' + esc(k.name) + '">' + ic(k.icon, 22, '#004d52') + '</button><button class="sec" data-act="delk" data-i="' + i + '" aria-label="Retirer ' + esc(k.name) + '">✕</button></div>';
+    }).join('') + '</div><button class="sec fab" data-act="addk">+ Ajouter une option</button>';
+    if (!t.people.length || !t.tasks.length) h += '<p class="note" id="need" style="font-weight:700">Ajoutez au moins une personne et une option pour ouvrir le calendrier.</p>';
     h += '<p class="note">' + planText(t) + '</p>';
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
+    setupDrag(t);
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
     var fc = document.getElementById('f-cal'); fc.onchange = function () { if (fc.value === 'd') t.cal = { type: 'dates', start: L.ymd(now()) }; else delete t.cal; save(); renderEdit(); };
     var fs = document.getElementById('f-start'); if (fs) fs.onchange = function () { if (/^\d{4}-\d\d-\d\d$/.test(fs.value)) { t.cal.start = fs.value; save(); } };
@@ -502,7 +562,7 @@
 
   function render() {
     if (view.name === 'home') renderHome(); else if (!tour()) { view = { name: 'home' }; renderHome(); }
-    else if (view.name === 'edit') renderEdit(); else if (view.name === 'cal') renderCal();
+    else if (view.name === 'edit') renderEdit(); else if (view.name === 'cal') { if (!configured(tour())) { view = { name: 'edit', id: view.id }; renderEdit(); } else renderCal(); }
     else if (view.name === 'wheel') renderWheel(); else if (view.name === 'hist') renderHist();
     var th = view.id && tour() ? theme(tour()) : null; document.title = 'Akiletour?';
   }
@@ -512,11 +572,11 @@
     var el = e.target.closest('[data-act]'); if (!el) return;
     var a = el.getAttribute('data-act'), t = view.id ? tour() : null, i = +el.getAttribute('data-i');
     if (a === 'new') { var nt = newTour(); ensureColors(nt); state.tours.push(nt); save(); go('edit', nt.id); }
-    else if (a === 'open') go('cal', el.getAttribute('data-id'));
+    else if (a === 'open') { var ot = state.tours.filter(function (x) { return x.id === el.getAttribute('data-id'); })[0]; go(ot && !configured(ot) ? 'edit' : 'cal', el.getAttribute('data-id')); }
     else if (a === 'io') ioDialog();
     else if (a === 'help') helpDialog();
     else if (a === 'privacy') privacyDialog();
-    else if (a === 'back') { if (view.name === 'edit') go('cal', view.id); else go('home'); }
+    else if (a === 'back') { if (view.name === 'edit' && t && configured(t)) go('cal', view.id); else go('home'); }
     else if (a === 'edit') go('edit', view.id);
     else if (a === 'cal') { if (view.name === 'edit' && (!t.people.length || !t.tasks.length)) { toast('Ajoutez des personnes et des options'); return; } go('cal', view.id); }
     else if (a === 'theme') { t.theme = i; t.tasks.forEach(function (k) { delete k.color; }); ensureColors(t); save(); renderEdit(); }
@@ -555,7 +615,7 @@
     else if (a === 'hist') go('hist', t.id);
     else if (a === 'undo') confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
       var n = Math.max.apply(null, Object.keys(t.opened).map(Number)), r = t.opened[n];
-      t.plan = r.planBefore; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
+      t.plan = r.planBefore; if (t.plan && t.mode === 'ordre' && t.plan.order.length === t.people.length) t.plan.order = t.people.map(function (p) { return p.id; }); delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
     });
     else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });
   });
