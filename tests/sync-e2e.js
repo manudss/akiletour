@@ -196,6 +196,9 @@ async function diag() {
   await clic(cA, clicDlg('Règles publiées'), 'tester et creer');
   await attend(cA, `(window.AkSync && AkSync.actif())`, 'groupe cree et synchro active', 60);
   ok(true, 'A : groupe « Famille » cree, synchro active (auth anonyme + ecritures reussies)');
+  const uidA = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
+  console.log('preuve uid A : ' + uidA);
+  ok(typeof uidA === 'string' && uidA.length > 0, 'A : identite d\'installation lisible (uid d\'authentification)');
   await shot('01-groupe-cree.png', PKGA);
   await clic(cA, clicSel('[data-act="syinviter"]'), 'Inviter un proche');
   await attend(cA, `!!document.querySelector('#sy-invt') && document.querySelector('#sy-invt').value.length > 30`, 'invitation generee', 60);
@@ -216,6 +219,10 @@ async function diag() {
   await clic(cB, clicDlg('Rejoindre'), 'Rejoindre');
   await attend(cB, `(window.AkSync && AkSync.actif())`, 'B membre du groupe', 60);
   ok(true, 'B : inscription acceptee (invitation consommee cote serveur)');
+  const uidB = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
+  console.log('preuve uid B : ' + uidB);
+  ok(typeof uidB === 'string' && uidB.length > 0, 'B : identite d\'installation lisible (uid d\'authentification)');
+  ok(uidA !== uidB, 'les deux installations ont des identites distinctes');
   await aller(cB, 'home');
 
   /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
@@ -274,7 +281,8 @@ async function diag() {
   const oA = await cA.ev(OUVERTS), oB = await cB.ev(OUVERTS);
   ok(canon(oA) === canon(oB), 'conflit : le perdant a adopte le resultat officiel (cases ouvertes identiques)');
   const auteur = (await cA.ev(`(window.__akApp.getState().tours[0].history[0]||{}).auteur || ''`));
-  ok(auteur.length > 0, 'conflit : le tour retenu est signe par son auteur (' + (auteur === (await cA.ev(`window.AkSync && AkSync.uid && AkSync.uid()`)) ? 'A' : 'B') + ')');
+  console.log('preuve auteur du tour retenu : ' + auteur + ' (attendu : uid A ou uid B ci-dessus)');
+  ok(auteur === uidA || auteur === uidB, 'conflit : le tour retenu est signe par son auteur (' + (auteur === uidA ? 'A' : 'B') + ', verifie contre les identites d\'installation)');
 
   /* Le flux de validation du perdant (transaction refusee puis adoption) peut rester en vol
      plusieurs secondes apres les assertions d'historique (ecoute plus rapide) : attendre
