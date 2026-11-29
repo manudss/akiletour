@@ -5,6 +5,8 @@ Ce dépôt a un workflow `release` (`.github/workflows/release.yml`). Sur `main`
 Conditions vérifiées avant publication :
 - le commit de main vient d'une PR fusionnée, dont les contrôles `build` et `emulator (34)` étaient verts ;
 - tests de logique, signature avec la clé stable des secrets (`AKILETOUR_KEYSTORE_B64`, `AKILETOUR_KEYSTORE_PASS`, `AKILETOUR_KEY_ALIAS`), empreinte du certificat de l'APK et de l'AAB comparée à l'empreinte épinglée, `versionCode` attendu, AAB validé par bundletool ;
+- si les contrôles de la PR ne sont pas finis, le workflow attend jusqu'à 20 min, puis échoue visiblement (rien n'est perdu en silence : relancer le workflow) ;
+- le fichier `akiletour-1.0.N-universel.apk` (généré depuis l'AAB, même clé, empreinte vérifiée) est joint aussi ;
 - une release existante n'est jamais remplacée ; brouillon, téléversement, puis publication.
 
 `versionCode` = 200000 + N, au-dessus des préversions `-test`.
