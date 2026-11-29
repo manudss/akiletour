@@ -50,7 +50,7 @@ jobs:
           SDK="$ANDROID_HOME"; export ANDROID_HOME
           sed -i 's#^SDK=.*#SDK="$ANDROID_HOME"#' scripts/build-apk.sh
           cp app/src/main/AndroidManifest.xml /tmp/m.xml
-          VERSION_CODE=200000 VERSION_NAME=ci KEYSTORE=keystore/gradle-old.jks bash scripts/build-apk.sh >/dev/null
+          VERSION_CODE=200000 VERSION_NAME=ci KEYSTORE=keystore/gradle-old.jks KEYSTORE_PASS=android bash scripts/build-apk.sh >/dev/null
           cp build/akiletour.apk /tmp/old.apk
           mkdir -p /tmp/o /tmp/n; unzip -q /tmp/old.apk 'assets/*' -d /tmp/o; unzip -q app/build/outputs/apk/release/app-release.apk 'assets/*' -d /tmp/n
           diff -r /tmp/o/assets /tmp/n/assets && echo "ok: assets identiques au build historique"
