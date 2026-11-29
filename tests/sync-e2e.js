@@ -54,12 +54,12 @@ const champ = (sel, val) => `(function(){var e=document.querySelector(${J(sel)})
 const valChamp = sel => `(function(){var e=document.querySelector(${J(sel)});return e?e.value:'absent:'+${J(sel)}})()`;
 const corps = `document.body.innerText`;
 
-async function attend(ev, expr, nom, sec) {
-  for (let i = 0; i < (sec || 30) * 2; i++) { const v = await ev(expr); if (v) return v; await sleep(0.5); }
+async function attend(c, expr, nom, sec) {
+  for (let i = 0; i < (sec || 30) * 2; i++) { const v = await c.ev(expr); if (v) return v; await sleep(0.5); }
   arret('condition non remplie : ' + nom);
 }
-async function clic(ev, expr, nom) {
-  const r = await ev(expr);
+async function clic(c, expr, nom) {
+  const r = await c.ev(expr);
   if (r !== true) arret('élément introuvable : ' + nom + ' (' + r + ')');
   console.log('ok: clic « ' + nom + ' »');
 }
