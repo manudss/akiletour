@@ -49,6 +49,18 @@ async function cdpPour(pkg, port) {
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('WebSocket')); setTimeout(() => rej(new Error('WebSocket non ouverte')), 20000); });
   let id = 0; const wait = {};
+  const sendRaw = (method, params) => { const i = ++id; ws.send(JSON.stringify({ id: i, method, params })); };
+  /* Espion de synchro installé à chaque chargement de document : intercepte les affectations de
+     window.__syncRes/__syncEvt par sync.js et journalise chaque réponse et événement (preuves de
+     diagnostic, sans toucher au comportement). */
+  sendRaw('Page.addScriptToEvaluateOnNewDocument', { source: `(function(){
+    if (window.__syncSpy) return; Object.defineProperty(window,'__syncSpy',{value:true});
+    window.__synclog = [];
+    var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
+    var res = null, evt = null;
+    Object.defineProperty(window, '__syncRes', { configurable: true, get: function(){ return res; }, set: function(f){ res = function(cb, json){ cap('res', json); return f && f.apply(this, arguments); }; } });
+    Object.defineProperty(window, '__syncEvt', { configurable: true, get: function(){ return evt; }, set: function(f){ evt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return f && f.apply(this, arguments); }; } });
+  })();` });
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   const ev = expr => new Promise(res => {
     const i = ++id;
@@ -124,6 +136,8 @@ async function diag() {
   for (const [nom, cli] of [['A', cA], ['B', cB]]) {
     if (!cli) continue;
     try { const t = await cli.evDouce(`document.body.innerText`, 10); console.log('diag ' + nom + ' : ' + JSON.stringify(String(t === undefined ? '<muet>' : t).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
+    try { const l = await cli.evDouce(`JSON.stringify((window.__synclog||[]).slice(-14))`, 8); console.log('diag ' + nom + ' synclog : ' + String(l === undefined ? '<muet>' : l).slice(0, 2400)); } catch (e) { }
+    try { const s = await cli.evDouce(`(function(){var t=(window.__akApp&&__akApp.getState().tours||[])[0]||{};return JSON.stringify({hist:t.history,opened:t.opened,sync:t.sync,actif:!!(window.AkSync&&AkSync.actif&&AkSync.actif())})})()`, 8); console.log('diag ' + nom + ' etat : ' + String(s === undefined ? '<muet>' : s).slice(0, 1600)); } catch (e) { }
   }
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
   try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }

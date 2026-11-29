@@ -211,4 +211,9 @@ jobs:
         with: { name: sync-e2e, path: e2e-out/ }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: firebase-emu-log, path: firebase-emu.log }
+        with:
+          name: firebase-emu-log
+          path: |
+            firebase-emu.log
+            sync/firestore-debug.log
+          if-no-files-found: warn
