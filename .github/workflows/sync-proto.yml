@@ -18,3 +18,9 @@ jobs:
           npm run essai 2>&1 | tee ../essai.log
           grep -q "ESSAI EMULATEUR OK" ../essai.log
           ! grep -q "^ECHEC" ../essai.log
+      - name: Essai du client REST en Java (HttpURLConnection)
+        working-directory: proto-sync
+        run: |
+          npm run essai-java 2>&1 | tee ../essai-java.log
+          grep -q "ESSAI JAVA OK" ../essai-java.log
+          ! grep -q "^ECHEC" ../essai-java.log

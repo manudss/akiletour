@@ -11,3 +11,7 @@ Lancer : `npm install && npm run essai` (Java 11 ou plus, firebase-tools 13). Su
 
 Limites : émulateur, pas un vrai projet Google. Non essayés : connexion anonyme réelle, quotas réels,
 restriction de clé, appels depuis Android, comportement hors ligne, cadence d'interrogation sur téléphone.
+
+## Client REST en Java
+`java/SyncClient.java` n'utilise que HttpURLConnection (disponible sur Android) ; `npm run essai-java` le teste sur
+l'émulateur, sur une JVM de bureau, PAS sur un téléphone ni dans la WebView. Succès : `ESSAI JAVA OK`.
