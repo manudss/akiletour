@@ -1,0 +1,20 @@
+name: sync-proto
+on:
+  push:
+    paths: ['proto-sync/**', '.github/workflows/sync-proto.yml']
+jobs:
+  emulateur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Essai sur l'émulateur
+        working-directory: proto-sync
+        run: |
+          npm install --no-audit --no-fund
+          npm run essai 2>&1 | tee ../essai.log
+          grep -q "ESSAI EMULATEUR OK" ../essai.log
+          ! grep -q "^ECHEC" ../essai.log

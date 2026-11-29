@@ -1,0 +1,90 @@
+rules_version = '2';
+// Prototype Akiletour : principe de règles, à valider (voir README).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function base() { return /databases/$(db)/documents; }
+    function membre(g) {
+      return signed() && exists(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid));
+    }
+    function orga(g) {
+      return signed() && get(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid)).data.role == 'organisateur';
+    }
+    function acces(g, r) {
+      return signed() && (orga(g) ||
+        exists(/databases/$(db)/documents/groupes/$(g)/roues/$(r)/acces/$(request.auth.uid)));
+    }
+    function invitationConsommee(g, code) {
+      let ref = /databases/$(db)/documents/groupes/$(g)/invitations/$(code);
+      return get(ref).data.utilise == false
+        && get(ref).data.expire > request.time
+        && getAfter(ref).data.utilise == true
+        && getAfter(ref).data.utilisePar == request.auth.uid;
+    }
+
+    // Amorces : créées à la main dans la console, jamais par un client.
+    match /amorces/{g} { allow read, write: if false; }
+
+    match /groupes/{g} {
+      allow create: if signed()
+        && exists(/databases/$(db)/documents/amorces/$(g))
+        && get(/databases/$(db)/documents/amorces/$(g)).data.code == request.resource.data.code
+        && request.resource.data.organisateur == request.auth.uid
+        && request.resource.data.keys().hasOnly(['nom', 'organisateur', 'code']);
+      allow read: if membre(g);
+      allow update, delete: if false;
+
+      match /membres/{uid} {
+        allow list: if membre(g);
+        allow get: if membre(g) || (signed() && request.auth.uid == uid);
+        allow create: if signed() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['nom', 'role', 'code'])
+          && (
+            (request.resource.data.role == 'organisateur'
+              && getAfter(/databases/$(db)/documents/groupes/$(g)).data.organisateur == uid
+              && !exists(/databases/$(db)/documents/groupes/$(g)))
+            ||
+            (request.resource.data.role == 'membre'
+              && invitationConsommee(g, request.resource.data.code))
+          );
+        allow delete: if orga(g) && uid != request.auth.uid;
+        allow update: if false;
+      }
+
+      match /invitations/{code} {
+        allow get: if signed();
+        allow list: if false;
+        allow create: if orga(g)
+          && request.resource.data.utilise == false
+          && request.resource.data.expire is timestamp;
+        allow update: if signed()
+          && resource.data.utilise == false
+          && request.resource.data.utilise == true
+          && request.resource.data.utilisePar == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['utilise', 'utilisePar'])
+          && existsAfter(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid))
+          && getAfter(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid)).data.code == code;
+        allow delete: if orga(g);
+      }
+
+      match /roues/{r} {
+        allow read: if acces(g, r);
+        allow write: if orga(g);
+
+        match /acces/{uid} {
+          allow read: if orga(g) || (signed() && request.auth.uid == uid);
+          allow write: if orga(g);
+        }
+
+        match /tours/{n} {
+          allow read: if acces(g, r);
+          allow create: if acces(g, r)
+            && n.matches('[0-9]+')
+            && request.resource.data.keys().hasOnly(['numero', 'options', 'auteur'])
+            && request.resource.data.auteur == request.auth.uid;
+          allow update, delete: if orga(g);
+        }
+      }
+    }
+  }
+}
