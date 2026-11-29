@@ -220,7 +220,7 @@
     tours.forEach(function (t) {
       var map = {};
       if (opts.anon) t.people.forEach(function (p, i) { map[p.id] = 'Personne ' + (i + 1); });
-      if (opts.model) { t.opened = {}; t.plan = null; t.history = []; delete t.stats; }
+      if (opts.model) { t.opened = {}; t.plan = null; t.history = []; delete t.stats; if (t.cal) t.cal.start = null; }
       else if (opts.anon) replaceNames(t, map);
       if (opts.anon) t.people.forEach(function (p) { p.name = map[p.id]; });
     });
@@ -254,7 +254,21 @@
     return added;
   }
 
+  /* Calendrier par dates. Les jours sont comptés en UTC à midi pour ignorer l'heure d'été. */
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayNum(str) { var a = str.split('-'); return Math.floor(Date.UTC(+a[0], +a[1] - 1, +a[2], 12) / 86400000); }
+  function dayIndex(start, day) { return dayNum(day) - dayNum(start); }
+  function addDays(str, n) { var d = new Date((dayNum(str) + n) * 86400000 + 43200000); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
+  /* Grille d'un mois : lundi en premier, null pour les trous. Renvoie les dates 'AAAA-MM-JJ'. */
+  function monthGrid(year, month) {
+    var first = new Date(Date.UTC(year, month, 1, 12)), lead = (first.getUTCDay() + 6) % 7, n = new Date(Date.UTC(year, month + 1, 0, 12)).getUTCDate(), out = [], i;
+    for (i = 0; i < lead; i++) out.push(null);
+    for (i = 1; i <= n; i++) out.push(year + '-' + ('0' + (month + 1)).slice(-2) + '-' + ('0' + i).slice(-2));
+    return out;
+  }
+
   var api = {
+    ymd: ymd, dayIndex: dayIndex, addDays: addDays, monthGrid: monthGrid,
     rngFrom: rngFrom, shuffle: shuffle, randInt: randInt, buildSlots: buildSlots, assign: assign,
     newPlan: newPlan, advance: advance, currentShift: currentShift, stats: stats, buildExport: buildExport, parseImport: parseImport, mergeImport: mergeImport, balance: balance, bestShift: bestShift, badges: badges, streak: streak
   };

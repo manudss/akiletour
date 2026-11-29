@@ -84,6 +84,12 @@
   }
   function tour() { return state.tours.filter(function (t) { return t.id === view.id; })[0]; }
   function theme(t) { return THEMES[t.theme] || THEMES[0]; }
+  /* Calendrier par dates : t.cal = { type: 'dates', start }. Sans t.cal, la roue compte les tours. */
+  function now() { return window.__fakeNow ? new Date(window.__fakeNow) : new Date(); }
+  function isDates(t) { return !!(t.cal && t.cal.type === 'dates'); }
+  function calStart(t) { if (isDates(t) && !t.cal.start) t.cal.start = L.ymd(now()); return t.cal && t.cal.start; }
+  function nOpen(t) { return Object.keys(t.opened).length; }
+  function caseLabel(t, n) { return isDates(t) ? new Date(L.addDays(calStart(t), n) + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Case ' + (n + 1); }
   function newTour() {
     return {
       id: uid(), name: 'Nouvelle roue', theme: 3, icon: 'Balai', cases: 30, mode: 'ordre',
@@ -116,7 +122,7 @@
     state.tours.forEach(function (t) {
       var th = theme(t), done = Object.keys(t.opened).length;
       h += '<button class="card" style="background:' + mix(th[1], '#ffffff', 0.78) + ';color:' + mix(th[1], '#000000', 0.62) + '" data-act="open" data-id="' + t.id + '"><span class="ic">' + ic(t.icon, 30, mix(th[1], '#000000', 0.55)) + '</span><span><b>' + esc(t.name) + '</b><small>' +
-        t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + done + '/' + t.cases + ' cases · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
+        t.people.length + ' pers. · ' + t.tasks.length + ' option' + (t.tasks.length > 1 ? 's' : '') + ' · ' + (isDates(t) ? done + ' jour' + (done > 1 ? 's' : '') + ' ouvert' + (done > 1 ? 's' : '') : done + '/' + t.cases + ' cases') + ' · ' + (t.mode === 'hasard' ? 'hasard équitable' : 'ordre précis') + '</small></span></button>';
     });
     h += '<button class="fab" data-act="new">+ Nouvelle roue</button>';
     h += '<div class="row" style="margin-top:14px"><button class="sec" data-act="help">Comment ça marche</button><button class="sec" data-act="privacy">Confidentialité</button></div>';
@@ -134,7 +140,11 @@
     h += '<div class="sec-t">Icône de la roue</div><div class="icons">' + Object.keys(ICONS).map(function (n) {
       return '<button data-act="icon" data-n="' + esc(n) + '" aria-pressed="' + (t.icon === n) + '" aria-label="' + esc(n) + '">' + ic(n, 26, '#004d52') + '</button>';
     }).join('') + '</div>';
-    h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row stepper"><button class="sec" id="f-cm" aria-label="Une case de moins">−</button><input type="number" id="f-cases" min="1" max="100" inputmode="numeric" value="' + t.cases + '" aria-label="Nombre de cases"><button class="sec" id="f-cp" aria-label="Une case de plus">+</button></div>';
+    var locked = nOpen(t) > 0;
+    h += '<div class="sec-t">Calendrier</div><div class="row"><select id="f-cal" aria-label="Type de calendrier"' + (locked ? ' disabled' : '') + '><option value="n"' + (!isDates(t) ? ' selected' : '') + '>Nombre de tours</option><option value="d"' + (isDates(t) ? ' selected' : '') + '>Dates (un calendrier sans fin)</option></select></div>';
+    if (locked) h += '<p class="note">Le type de calendrier se change tant qu\'aucune case n\'est ouverte.</p>';
+    if (isDates(t)) h += '<div class="sec-t">Premier jour</div><div class="row"><input type="date" id="f-start" value="' + calStart(t) + '" aria-label="Premier jour"' + (locked ? ' disabled' : '') + '></div><p class="note">Une case par jour, sans fin. Seule la case du jour s\'ouvre. Un jour non ouvert reste fermé, sans bloquer les suivants.</p>';
+    else h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row stepper"><button class="sec" id="f-cm" aria-label="Une case de moins">−</button><input type="number" id="f-cases" min="1" max="100" inputmode="numeric" value="' + t.cases + '" aria-label="Nombre de cases"><button class="sec" id="f-cp" aria-label="Une case de plus">+</button></div>';
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
     h += '<div class="sec-t">Personnes (' + t.people.length + ')</div>' + t.people.map(function (p, i) {
       return '<div class="chip"><span class="dot" style="background:' + p.color + ';border:1px solid #0003"></span><input type="text" data-p="' + i + '" value="' + esc(p.name) + '" aria-label="Personne ' + (i + 1) + '"><button class="sec" data-act="delp" data-i="' + i + '" aria-label="Retirer ' + esc(p.name) + '">✕</button></div>';
@@ -146,11 +156,13 @@
     h += '<button class="fab" data-act="cal">Voir le calendrier</button><button class="fab warn" data-act="deltour">Supprimer cette roue</button>';
     $app.innerHTML = h;
     var nm = document.getElementById('f-name'); nm.oninput = function () { t.name = nm.value; save(); };
-    var cs = document.getElementById('f-cases'); cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); cs.value = t.cases; save(); };
+    var fc = document.getElementById('f-cal'); fc.onchange = function () { if (fc.value === 'd') t.cal = { type: 'dates', start: L.ymd(now()) }; else delete t.cal; save(); renderEdit(); };
+    var fs = document.getElementById('f-start'); if (fs) fs.onchange = function () { if (/^\d{4}-\d\d-\d\d$/.test(fs.value)) { t.cal.start = fs.value; save(); } };
+    var cs = document.getElementById('f-cases'); if (cs) cs.onchange = function () { t.cases = Math.max(1, Math.min(100, parseInt(cs.value, 10) || 30)); cs.value = t.cases; save(); };
     /* Boutons − et + : une case de plus ou de moins, sans descendre sous le nombre de cases déjà ouvertes. */
-    var step = function (d) { var low = Math.max(1, Object.keys(t.opened).length); t.cases = Math.max(low, Math.min(100, (parseInt(cs.value, 10) || t.cases) + d)); cs.value = t.cases; save(); };
-    document.getElementById('f-cm').onclick = function () { step(-1); };
-    document.getElementById('f-cp').onclick = function () { step(1); };
+    var step = !cs ? null : function (d) { var low = Math.max(1, Object.keys(t.opened).length); t.cases = Math.max(low, Math.min(100, (parseInt(cs.value, 10) || t.cases) + d)); cs.value = t.cases; save(); };
+    if (cs) document.getElementById('f-cm').onclick = function () { step(-1); };
+    if (cs) document.getElementById('f-cp').onclick = function () { step(1); };
     var md = document.getElementById('f-mode'); md.onchange = function () { t.mode = md.value; t.plan = null; save(); };
     $app.querySelectorAll('[data-p]').forEach(function (el) {
       el.oninput = function () { t.people[+el.getAttribute('data-p')].name = el.value; save(); };
@@ -174,8 +186,27 @@
   }
 
   /* ---- Calendrier ---- */
+  function renderDateCal(t, th) {
+    var today = L.ymd(now()), st = calStart(t), todayIdx = L.dayIndex(st, today), v = view.m;
+    if (!v) { var b = todayIdx >= 0 ? today : st; v = view.m = { y: +b.slice(0, 4), m: +b.slice(5, 7) - 1 }; }
+    var h = '<div class="top" style="background:' + th[1] + '"><button data-act="back" aria-label="Retour">‹</button><h1>' + esc(t.name) + '</h1><button data-act="edit">Réglages</button></div>';
+    var openToday = !!t.opened[todayIdx];
+    h += '<p class="note">' + (todayIdx < 0 ? 'Le calendrier commence le ' + new Date(st + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '.' : openToday ? 'La case du jour est ouverte. Revenez demain.' : 'Ouvrez la case du jour. Un jour non ouvert reste fermé et ne bloque pas les suivants.') + '</p>';
+    h += '<div class="calnav"><button class="sec" data-act="mprev" aria-label="Mois précédent">‹</button><b id="monthname">' + new Date(Date.UTC(v.y, v.m, 1, 12)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + '</b><button class="sec" data-act="mnext" aria-label="Mois suivant">›</button></div>';
+    h += '<div class="grid dgrid">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<span class="dow">' + d + '</span>'; }).join('');
+    L.monthGrid(v.y, v.m).forEach(function (day) {
+      if (!day) { h += '<span></span>'; return; }
+      var i = L.dayIndex(st, day), dn = +day.slice(8), open = i >= 0 && !!t.opened[i], isToday = day === today, canOpen = isToday && i >= 0 && !open;
+      var state = open ? ', ouverte' : canOpen ? ', à ouvrir' : i < 0 ? ', avant le début' : day < today ? ', non ouverte, reste fermée' : ', verrouillée';
+      h += '<button class="case' + (open ? ' open' : '') + (canOpen ? ' next' : '') + (!open && !canOpen ? ' locked' : '') + (day < today && !open ? ' missed' : '') + '" style="background:' + th[1] + '" data-act="dcase" data-d="' + day + '" ' + (!open && !canOpen ? 'aria-disabled="true"' : '') +
+        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="in">' + (open ? '✓' : '') + '</span><span class="door">' + dn + '</span></button>';
+    });
+    h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
+    $app.innerHTML = h;
+  }
   function renderCal() {
     var t = tour(), th = theme(t), next = Object.keys(t.opened).length, h;
+    if (isDates(t)) return renderDateCal(t, th);
     h = '<div class="top" style="background:' + th[1] + '"><button data-act="back" aria-label="Retour">‹</button><h1>' + esc(t.name) + '</h1><button data-act="edit">Réglages</button></div>';
     if (next >= t.cases) h += '<p class="note">Calendrier terminé. Vous pouvez le recommencer : l\'historique est gardé.</p><button class="fab" data-act="restart">Recommencer le calendrier</button>';
     else h += '<p class="note">Case suivante : n°' + (next + 1) + '. Seule cette case peut s\'ouvrir.</p>';
@@ -201,8 +232,8 @@
     slots.forEach(function (s, i) { for (var pid in by) if (by[pid].indexOf(s) >= 0) res.slotPerson[i] = pid; });
     for (var pid in by) res.assign[pid] = by[pid].map(function (s) { return { type: s.type, task: s.task }; });
   }
-  function drawNext(t) {
-    var n = Object.keys(t.opened).length;
+  function drawNext(t, idx) {
+    var n = idx === undefined ? Object.keys(t.opened).length : idx;
     if (t.opened[n]) return t.opened[n];
     var ids = t.people.map(function (p) { return p.id; }), slots = L.buildSlots(ids.length, t.tasks.length);
     var planBefore = t.plan ? JSON.parse(JSON.stringify(t.plan)) : null;
@@ -297,9 +328,9 @@
   }
   function renderWheel() {
     var t = tour(), res = t.opened[view.n], th = theme(t), mode = view.anim; view.anim = false;
-    var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>Case ' + (res.n + 1) + '</h1></div>';
+    var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour au calendrier">‹</button><h1>' + caseLabel(t, res.n) + '</h1></div>';
     var empty = !res.slots.length;
-    if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
+    if (mode === 'open') h += '<div class="bigcase" id="bigcase"><div class="in"></div><div class="door">' + (isDates(t) ? +L.addDays(calStart(t), res.n).slice(8) : res.n + 1) + '</div></div><div id="wheelbox" style="display:none">' + (empty ? '' : wheelSvg(t, res)) + '</div>';
     else h += '<div id="wheelbox">' + (empty ? '<p class="note">Tout le monde est absent : pas de roue pour ce tour.</p>' : wheelSvg(t, res)) + '</div>';
     h += '<div id="after"' + (mode === 'open' ? ' style="visibility:hidden"' : '') + '><ul class="list' + (mode === 'open' || mode === 'respin' ? ' stag' : '') + '" id="assign">' + t.people.map(function (p) {
       if (!res.assign[p.id]) return '';
@@ -341,11 +372,11 @@
     var rests = t.people.reduce(function (x, p) { return x + st[p.id].rests; }, 0), abs = t.people.reduce(function (x, p) { return x + st[p.id].absent; }, 0);
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="cal" aria-label="Retour">‹</button><h1>Historique</h1></div>';
     /* Chiffres clés + avancement */
-    var pct = t.cases ? Math.round(100 * n / t.cases) : 0;
+    var dm = isDates(t), pct = t.cases ? Math.round(100 * n / t.cases) : 0;
     h += '<div class="tiles"><div class="tile"><b>' + n + '</b><span>tour' + (n > 1 ? 's' : '') + ' validé' + (n > 1 ? 's' : '') + '</span></div>' +
-      '<div class="tile"><b>' + pct + ' %</b><span>de la roue (' + n + '/' + t.cases + ')</span></div>' +
+      (dm ? '<div class="tile"><b>' + nOpen(t) + '</b><span>jour' + (nOpen(t) > 1 ? 's' : '') + ' ouvert' + (nOpen(t) > 1 ? 's' : '') + '</span></div>' : '<div class="tile"><b>' + pct + ' %</b><span>de la roue (' + n + '/' + t.cases + ')</span></div>') +
       '<div class="tile"><b>' + abs + '</b><span>absence' + (abs > 1 ? 's' : '') + ' notée' + (abs > 1 ? 's' : '') + '</span></div></div>';
-    h += '<div class="frise" aria-label="Avancement des cases">' + Array.apply(null, Array(t.cases)).map(function (_, i) {
+    if (!dm) h += '<div class="frise" aria-label="Avancement des cases">' + Array.apply(null, Array(t.cases)).map(function (_, i) {
       return '<i class="' + (i < n ? 'fait' : (t.opened[i] ? 'ouvert' : '')) + '" style="' + (i < n ? 'background:' + th[1] : '') + '"></i>';
     }).join('') + '</div>';
     if (!n) h += '<p class="note">Rien pour l\'instant : validez un premier tour pour voir apparaître les graphiques et les paliers.</p>';
@@ -363,7 +394,7 @@
       }).join('') + '<div class="leg2">' + t.tasks.map(function (k, i) { return '<span><span class="dot" style="background:' + cols[i] + '"></span>' + esc(k.name) + '</span>'; }).join('') + '</div></div>';
     }
     /* Paliers */
-    var bd = L.badges(t.history, ids, t.tasks.length, t.cases), names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });
+    var bd = L.badges(t.history, ids, t.tasks.length, t.cases); if (dm) bd.collective = bd.collective.filter(function (b) { return b.id !== 'half' && b.id !== 'full'; }); var names = {}; t.people.forEach(function (p) { names[p.id] = p.name; });
     var got = bd.collective.filter(function (b) { return b.ok; }).length + bd.persons.filter(function (b) { return b.who.length; }).length, tot = bd.collective.length + bd.persons.length;
     h += '<div class="sec-t">Paliers (' + got + '/' + tot + ')</div><div class="badges">' + bd.collective.map(function (b) {
       return '<div class="badge' + (b.ok ? ' on' : '') + '"><span class="bi">' + ic(b.id === 'fair' ? 'Roue' : b.id === 'together' ? 'Groupe' : b.id === 'full' ? 'Couronne' : b.id === 'half' ? 'Calendrier' : 'Étoile', 26, b.ok ? '#fff' : '#9a9a9a') + '</span><b>' + esc(b.label) + '</b><small>' + (b.ok ? 'Débloqué' : esc(b.desc) + (b.goal > 1 ? ' (' + b.cur + '/' + b.goal + ')' : '')) + '</small></div>';
@@ -379,9 +410,9 @@
         var nm = r.names[pid] || '?';
         return esc(nm) + ' : ' + r.assign[pid].map(function (s) { return s.type === 'rest' ? 'repos' : esc((t.tasks[s.task] || { name: '?' }).name); }).join(', ') + (r.absent.indexOf(pid) >= 0 ? ' (absent)' : '');
       });
-      return '<li><span class="who"><b>Case ' + (r.n + 1) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
+      return '<li><span class="who"><b>' + caseLabel(t, r.n) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
     }).join('') + '</ul>';
-    if (n && t.history[n - 1].n === Object.keys(t.opened).length - 1) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
+    if (n && t.history[n - 1].n === Math.max.apply(null, Object.keys(t.opened).map(Number))) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
     $app.innerHTML = h;
   }
 
@@ -452,7 +483,7 @@
   function importList(d) {
     var rows = d.tours.map(function (t, i) {
       var n = Object.keys(t.opened || {}).length;
-      return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' options, ' + n + ' tour(s) joué(s))</small></label>';
+      return '<label class="chk"><input type="checkbox" data-im="' + i + '" checked> ' + esc(t.name) + ' <small>(' + t.people.length + ' pers., ' + t.tasks.length + ' options, ' + n + ' tour(s) joué(s)' + (t.cal ? ', calendrier par dates' : '') + ')</small></label>';
     }).join('');
     dialog('Roues trouvées', (d.model ? '<p class="note" style="margin:0 0 6px">Version modèle : sans historique.</p>' : '') + rows + '<p class="note" style="margin:8px 0 0">Elles sont ajoutées à vos roues. Rien n\'est effacé, et une copie de sécurité est faite avant.</p>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: importDialog },
@@ -499,6 +530,14 @@
       $dlg.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { t.tasks[i].icon = b.getAttribute('data-pick'); save(); closeDlg(); renderEdit(); }; });
     }
     else if (a === 'deltour') confirmBox('Supprimer cette roue et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
+    else if (a === 'mprev' || a === 'mnext') { var mm = view.m.m + (a === 'mnext' ? 1 : -1); view.m = { y: view.m.y + Math.floor(mm / 12), m: ((mm % 12) + 12) % 12 }; renderCal(); }
+    else if (a === 'dcase') {
+      var day = el.getAttribute('data-d'), di = L.dayIndex(calStart(t), day), td = L.ymd(now());
+      if (di >= 0 && t.opened[di]) { view = { name: 'wheel', id: t.id, n: di }; render(); }
+      else if (day === td && di >= 0) { if (!t.people.length || !t.tasks.length) { toast('Ajoutez des personnes et des options'); return; } drawNext(t, di); view = { name: 'wheel', id: t.id, n: di, anim: 'open' }; render(); }
+      else if (day > td) toast('Cette case s\'ouvrira le jour même');
+      else toast('Ce jour est passé : sa case reste fermée');
+    }
     else if (a === 'case') {
       var next = Object.keys(t.opened).length;
       if (t.opened[i]) { view = { name: 'wheel', id: t.id, n: i }; render(); }
@@ -512,7 +551,7 @@
     }
     else if (a === 'hist') go('hist', t.id);
     else if (a === 'undo') confirmBox('Annuler le dernier tour ? La case se referme et le tirage revient en arrière.', 'Annuler le tour', function () {
-      var n = Object.keys(t.opened).length - 1, r = t.opened[n];
+      var n = Math.max.apply(null, Object.keys(t.opened).map(Number)), r = t.opened[n];
       t.plan = r.planBefore; delete t.opened[n]; t.history = t.history.filter(function (x) { return x.n !== n; }); save(); renderHist();
     });
     else if (a === 'restart') confirmBox('Recommencer le calendrier ? Les cases se referment, l\'historique est gardé.', 'Recommencer', function () { t.opened = {}; save(); renderCal(); });

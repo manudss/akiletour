@@ -85,3 +85,11 @@ th,td{padding:6px;border-bottom:1px solid #ddd;text-align:center}th:first-child,
 .badge{background:#fff;border-radius:16px;padding:10px;text-align:center;opacity:.75}.badge b{display:block;font-size:14px;color:#777}.badge small{display:block;font-size:12px;color:#777;margin-top:2px}
 .badge .bi{display:inline-flex;width:44px;height:44px;border-radius:50%;background:#e6e0d0;align-items:center;justify-content:center;margin-bottom:4px}
 .badge.on{opacity:1;box-shadow:0 2px 0 #ffb300}.badge.on b{color:var(--d)}.badge.on small{color:#444}.badge.on .bi{background:var(--c)}
+
+.dgrid{grid-template-columns:repeat(7,1fr);gap:6px}
+.dgrid .case{font-size:16px}
+.dow{text-align:center;font-weight:700;font-size:12px;opacity:.7}
+.calnav{display:flex;align-items:center;justify-content:space-between;padding:4px 16px;gap:10px}
+.calnav b{text-transform:capitalize}
+.calnav button{width:44px;height:44px}
+.case.missed{opacity:.3}
