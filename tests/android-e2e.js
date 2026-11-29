@@ -4,7 +4,7 @@
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
 // Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
-const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 }).trim();
+const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
 const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
 process.on('uncaughtException', e => arret('exception non rattrapée : ' + (e && e.message || e)));
 process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
@@ -115,9 +115,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   /* Lancement avec jusqu'à 3 tentatives : la WebView d'un émulateur lent peut ne pas exposer son socket tout de suite. */
   const reopen = async () => {
     for (let a = 1; a <= 3; a++) {
-      await start(); c = await cdp(true);
+      try { await start(); c = await cdp(true); }
+      catch (e) {
+        // adb ne répond plus (vu sur l'API 36) : on le redémarre et on retente, sans masquer l'incident dans le journal.
+        note('adb sans réponse à la tentative ' + a + ' (' + String(e.message).split('\n')[0].slice(0, 80) + '), redémarrage d\'adb');
+        try { sh('adb kill-server; adb start-server; adb wait-for-device'); } catch (e2) { }
+        c = null;
+      }
       if (c) { if (a > 1) note('WebView pilotable seulement à la tentative ' + a + ' (lenteur de l\'émulateur)'); return; }
-      sh('adb shell am force-stop app.akiletour'); await sleep(2);
+      try { sh('adb shell am force-stop app.akiletour'); } catch (e) { } await sleep(2);
     }
     ok(false, 'WebView pilotable après 3 lancements');
   };
