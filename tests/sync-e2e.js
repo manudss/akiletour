@@ -68,11 +68,11 @@ const corps = `document.body.innerText`;
 
 async function attend(c, expr, nom, sec) {
   for (let i = 0; i < (sec || 30) * 2; i++) { const v = await c.ev(expr); if (v) return v; await sleep(0.5); }
-  arret('condition non remplie : ' + nom);
+  throw new Error('condition non remplie : ' + nom);
 }
 async function clic(c, expr, nom) {
   const r = await c.ev(expr);
-  if (r !== true) arret('element introuvable : ' + nom + ' (' + r + ')');
+  if (r !== true) throw new Error('element introuvable : ' + nom + ' (' + r + ')');
   console.log('ok: clic « ' + nom + ' »');
 }
 const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'); };
@@ -104,6 +104,19 @@ const HIST = `JSON.stringify((window.__akApp.getState().tours[0]||{}).history||[
 const NBHIST = `((window.__akApp.getState().tours[0]||{}).history||[]).length`;
 const OUVERTS = `JSON.stringify((window.__akApp.getState().tours[0]||{}).opened||{})`;
 
+let cA = null, cB = null;
+
+/* Diagnostic d'echec : ecrans reels des deux applis, capture, logcat. */
+async function diag() {
+  try { fs.writeFileSync('e2e-out/echec.png', shb('adb exec-out screencap -p')); } catch (e) { }
+  for (const [nom, cli] of [['A', cA], ['B', cB]]) {
+    if (!cli) continue;
+    try { console.log('diag ' + nom + ' : ' + JSON.stringify(String(await cli.ev(`document.body.innerText`)).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
+  }
+  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge' | tail -30 || true")); } catch (e) { }
+  try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
+}
+
 (async () => {
   if (!fs.existsSync(APKA)) arret('APK A absent : ' + APKA);
   if (!fs.existsSync(APKB)) arret('APK B absent : ' + APKB);
@@ -114,10 +127,10 @@ const OUVERTS = `JSON.stringify((window.__akApp.getState().tours[0]||{}).opened|
 
   /* ---- Amorcage des deux telephones ---- */
   avantPlan(PKGA); await sleep(8);
-  let cA = await cdpPour(PKGA, 9222);
+  cA = await cdpPour(PKGA, 9222);
   await semer(cA, etatA); cA.close();
   avantPlan(PKGB); await sleep(8);
-  let cB = await cdpPour(PKGB, 9223);
+  cB = await cdpPour(PKGB, 9223);
   await semer(cB, etatVide); cB.close();
 
   /* ---- A : creation guidee du groupe ---- */
@@ -264,4 +277,4 @@ const OUVERTS = `JSON.stringify((window.__akApp.getState().tours[0]||{}).opened|
   cA.close(); cB.close();
   fs.writeFileSync(REGLES, reglesOrig);
   fini = true; console.log('Sync e2e OK');
-})().catch(e => { try { if (reglesOrig) fs.writeFileSync(REGLES, reglesOrig); } catch (x) { } arret(e.stack || e.message); });
+})().catch(async e => { await diag(); try { if (reglesOrig) fs.writeFileSync(REGLES, reglesOrig); } catch (x) { } arret(e.stack || e.message); });

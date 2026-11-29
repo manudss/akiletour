@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Build de débogage uniquement (essais, CI) : le trafic en clair reste interdit partout
+         sauf vers 10.0.2.2, l'hôte des émulateurs Firebase vus depuis l'émulateur Android. -->
+    <application android:networkSecurityConfig="@xml/reseau_debug" />
+</manifest>
