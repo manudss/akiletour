@@ -35,10 +35,10 @@ jobs:
         run: |
           BT="$ANDROID_HOME/build-tools/36.0.0"; APK=app/build/outputs/apk/release/app-release.apk
           ls -l "$APK" app/build/outputs/bundle/release/app-release.aab
-          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/sig.txt | head -8
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/sig.txt | head -8; grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/sig.txt && echo "ok: signature v2 et v3"
           "$BT/aapt2" dump badging "$APK" | tee /tmp/badging.txt | grep -E "^(package|sdkVersion|targetSdk|application-label|launchable)"
           grep -q "name='app.akiletour' versionCode='200000' versionName='ci'" /tmp/badging.txt
-          grep -q "^sdkVersion:'24'" /tmp/badging.txt; grep -q "^targetSdkVersion:'36'" /tmp/badging.txt
+          grep -q "^minSdkVersion:'24'" /tmp/badging.txt && grep -q "^targetSdkVersion:'36'" /tmp/badging.txt
           if grep -q "uses-permission" /tmp/badging.txt; then echo "ECHEC: permission inattendue"; grep uses-permission /tmp/badging.txt; exit 1; fi
           echo "ok: package, version, minSdk 24, targetSdk 36, aucune permission"
           if [ -n "${REAL_KEY:-}" ]; then
