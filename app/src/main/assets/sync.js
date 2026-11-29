@@ -40,16 +40,21 @@
 
   /* ---- Codes aléatoires (invitations, installation) : 20 signes, alphabet sans confusion ---- */
   var ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
+  /* Codes d'invitation et d'installation, identifiants de groupe et de roue : source
+     cryptographique OBLIGATOIRE. Si elle manque, refus explicite plutôt qu'un aléa faible. */
   function codeAleatoire(n) {
+    if (!window.crypto || !crypto.getRandomValues) throw new Error('crypto indisponible');
     /* 248 = 8 x 31 : on ignore les octets au-dela pour un tirage uniforme dans l'alphabet. */
     var s = '';
     while (s.length < n) {
       var b = new Uint8Array(n);
-      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
-      else for (var j = 0; j < b.length; j++) b[j] = Math.floor(Math.random() * 256);
+      crypto.getRandomValues(b);
       for (var i = 0; i < b.length && s.length < n; i++) if (b[i] < 248) s += ALPHA[b[i] % ALPHA.length];
     }
     return s;
+  }
+  function codeSur(n) {
+    try { return codeAleatoire(n); } catch (e) { A().toast('Cet appareil ne peut pas générer de code sûr : la synchro est impossible ici.'); return null; }
   }
 
   /* ---- Lecture de la configuration collée (google-services.json, objet simple ou lignes) ---- */
@@ -331,7 +336,8 @@
 
   /* ---- Partage d'une roue ---- */
   function partagerRoue(t, uids, apres) {
-    var rid = t.sync && t.sync.roue ? t.sync.roue : 'r' + codeAleatoire(10);
+    var rid = t.sync && t.sync.roue;
+    if (!rid) { var cr = codeSur(10); if (!cr) return; rid = 'r' + cr; }
     appel('partagerRoue', { groupe: st.groupe.id, roue: rid, nom: t.name, config: configPour(t), uids: uids }).then(function (r) {
       if (!r.ok) { A().toast('Partage impossible (' + (r.raison || 'erreur') + ')'); return; }
       t.sync = { roue: rid, proprietaire: true };
@@ -404,7 +410,7 @@
       } }]);
   }
   function dlgRegles(cfg, nomg, nomm) {
-    var code = codeAleatoire(20);
+    var code = codeSur(20); if (!code) return;
     A().dialog('Dernière étape console : les règles', '<div class="note" style="margin:0;line-height:1.45">' +
       '<p style="margin:0 0 8px"><b>5.</b> Dans Firestore, onglet <b>Règles</b> : remplace tout par le texte ci-dessous (il contient le code d\'installation généré pour ton groupe), puis <b>Publier</b>. Tu n\'as rien à inventer ni à recopier à la main.</p></div>' +
       '<textarea id="sy-rules" rows="8" readonly aria-label="Règles de sécurité à publier">' + esc(reglesTexte(code)) + '</textarea>',
@@ -424,7 +430,8 @@
           [{ label: 'Retour', cls: 'sec', keep: true, fn: function () { dlgRegles(cfg, nomg, nomm); } }]);
         return;
       }
-      var gid = 'g' + codeAleatoire(10);
+      var cg = codeSur(10); if (!cg) return;
+      var gid = 'g' + cg;
       appel('creerGroupe', { gid: gid, nom: nomg, membre: nomm, code: code }).then(function (c) {
         if (!c.ok) {
           var msg = c.raison === 'amorce' ? 'Création refusée : le code d\'installation ne correspond pas aux règles publiées (ou un groupe existe déjà).' : 'Création impossible (' + (c.raison || 'erreur') + ').';
@@ -470,7 +477,7 @@
       } }]);
   }
   function dlgInviter() {
-    var code = codeAleatoire(20);
+    var code = codeSur(20); if (!code) return;
     appel('inviter', { groupe: st.groupe.id, code: code, jours: 3 }).then(function (r) {
       if (!r.ok) { A().toast('Invitation impossible (' + (r.raison || 'erreur') + ')'); return; }
       var txt = texteInvitation(code);
@@ -594,6 +601,10 @@
     annulationPossible: function (t) { return !t.sync || t.sync.proprietaire; },
     retirerTourGroupe: function (t, n) { return appel('retirerTour', { groupe: st.groupe.id, roue: t.sync.roue, numero: String(n) }); },
     reglesTexte: reglesTexte,
+    lireConfig: lireConfig,
+    lireInvitation: lireInvitation,
+    texteInvitation: texteInvitation,
+    codeAleatoire: codeAleatoire,
     _etat: function () { return st; }
   };
 })();

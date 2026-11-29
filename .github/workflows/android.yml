@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
       - name: Tests de logique (équité)
         run: npm run test:logic
+      - name: Tests unitaires (secrets et configuration de la synchro)
+        run: npm run test:secrets
       - name: Tests d'interface (Chrome, mobile et bureau)
         run: CHROME="$(which google-chrome)" npm run test:ui
       - uses: actions/upload-artifact@v4
