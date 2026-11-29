@@ -182,7 +182,8 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   const r = JSON.parse(await c.ev("(function(){var e=document.getElementById('f-name'); if(!e) return JSON.stringify({}); e.scrollIntoView({block:'center'}); var b=e.getBoundingClientRect(); return JSON.stringify({x:b.left+b.width/2,y:b.top+b.height/2,dpr:devicePixelRatio})})()") || '{}');
   if (!r.x) { note('champ du nom introuvable pour le test clavier'); }
   else {
-    const xml = sh('adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml');
+    let xml = '';
+    for (let i = 0; i < 4 && !/<hierarchy/.test(xml); i++) { try { xml = sh('adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml'); } catch (e) { await sleep(2); } }
     const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
     const ox = m ? +m[1] : 0, oy = m ? +m[2] : 0;
     const h0 = await c.ev('innerHeight');
