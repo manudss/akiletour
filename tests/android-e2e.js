@@ -50,7 +50,7 @@ async function cdp(soft) {
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
-    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)), 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
+    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => { try { fs.writeFileSync('e2e-out/logcat-timeout-devtools.txt', sh('adb logcat -d -t 400 || true')); sh('adb exec-out screencap -p > e2e-out/ecran-timeout-devtools.png || true'); } catch (x) { } arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)) }, 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
     close: () => ws.close()
   };
 }
