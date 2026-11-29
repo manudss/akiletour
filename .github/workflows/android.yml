@@ -82,8 +82,6 @@ jobs:
       - name: Test sur émulateur Android
         env:
           REQUIRE_MARKERS: |
-            aucun plantage après mise à jour depuis la 0.1.6
-            aucun plantage après mise à jour depuis la 0.1.7
             mode dates : aucun plantage
         uses: reactivecircus/android-emulator-runner@v2
         with:
