@@ -268,7 +268,9 @@ async function diag() {
   await attend(cB, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier B');
   await clic(cB, CASE(0), 'case 1 (B)');
   await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 1 ouverte chez B');
-  const tConflit = Date.now();
+  /* Repere par position dans le journal, pas par horloge : l'heure de l'emulateur n'est
+     pas celle de la machine CI, comparer les deux excluait les entrees recherchees. */
+  const nLogA = await cA.ev(`(window.__synclog||[]).length`), nLogB = await cB.ev(`(window.__synclog||[]).length`);
   await Promise.all([
     clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)'),
     clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B)')
@@ -297,13 +299,13 @@ async function diag() {
 
   /* Attribution exacte : l'espion dit quel client a reellement gagne (reponse ok:true a SON
      validerTour, raison existe chez l'autre) ; l'auteur conserve doit etre l'uid du gagnant. */
-  const resValider = c => c.ev(`(function(){
-    var l = window.__synclog || [], app = {}, i, m;
-    for (i = 0; i < l.length; i++) if (l[i].k === 'app' && l[i].t >= ${tConflit}) { m = l[i].j.split(' '); if (m[1] === 'validerTour') app[m[0]] = true; }
-    for (i = 0; i < l.length; i++) if (l[i].k === 'res' && l[i].t >= ${tConflit}) { m = l[i].j.split(' '); if (app[m[0]]) return l[i].j.slice(m[0].length + 1); }
+  const resValider = (c, n0) => c.ev(`(function(){
+    var l = (window.__synclog || []).slice(${n0}), app = {}, i, m;
+    for (i = 0; i < l.length; i++) if (l[i].k === 'app') { m = l[i].j.split(' '); if (m[1] === 'validerTour') app[m[0]] = true; }
+    for (i = 0; i < l.length; i++) if (l[i].k === 'res') { m = l[i].j.split(' '); if (app[m[0]]) return l[i].j.slice(m[0].length + 1); }
     return '';
   })()`);
-  const rA = await resValider(cA), rB = await resValider(cB);
+  const rA = await resValider(cA, nLogA), rB = await resValider(cB, nLogB);
   console.log('preuve reponse validerTour A : ' + (rA || '<absente>') + ' ; B : ' + (rB || '<absente>'));
   const gagneA = /"ok":true/.test(rA || ''), gagneB = /"ok":true/.test(rB || '');
   ok(gagneA !== gagneB, 'conflit : exactement un gagnant parmi les deux validations (preuves espion ci-dessus)');
