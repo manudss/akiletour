@@ -10,7 +10,7 @@ const note = m => console.log('non vérifié: ' + m);
 fs.mkdirSync('e2e-out', { recursive: true });
 const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
 
-async function cdp() {
+async function cdp(soft) {
   let pid = '';
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
   let sock = '';
@@ -18,6 +18,7 @@ async function cdp() {
     sock = sh("adb shell cat /proc/net/unix | grep webview_devtools_remote_ | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
   }
+  if (soft && sock === '') return null;
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;
@@ -25,7 +26,7 @@ async function cdp() {
     try { const list = await (await fetch('http://127.0.0.1:9222/json')).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
     if (!page) await sleep(1);
   }
-  if (!page) { console.error('ECHEC: page de la WebView introuvable (aucune page index.html pilotable après 30 s)'); process.exit(1); }
+  if (!page) { if (soft) return null; console.error('ECHEC: page de la WebView introuvable (aucune page index.html pilotable après 30 s)'); process.exit(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0; const wait = {};
@@ -95,7 +96,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     ok(d.length === 0, label + ' : aucune donnée perdue ou modifiée (' + d.slice(0, 3).join(' ; ') + ')');
     ok(adds.every(x => /^etat\.known/.test(x)), label + ' : seuls ajouts = liste des prénoms déjà saisis');
   };
-  const reopen = async () => { await start(); c = await cdp(); };
+  /* Lancement avec jusqu'à 3 tentatives : la WebView d'un émulateur lent peut ne pas exposer son socket tout de suite. */
+  const reopen = async () => {
+    for (let a = 1; a <= 3; a++) {
+      await start(); c = await cdp(true);
+      if (c) { if (a > 1) note('WebView pilotable seulement à la tentative ' + a + ' (lenteur de l\'émulateur)'); return; }
+      sh('adb shell am force-stop app.akiletour'); await sleep(2);
+    }
+    ok(false, 'WebView pilotable après 3 lancements');
+  };
 
   /* A. Mise à jour depuis l'APK réellement livré 0.1.5 vers l'APK construit par la CI (même clé de signature). */
   let dataset = null;
@@ -116,7 +125,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
 
   /* B. Compatibilité des données : le jeu créé par la 0.1.5 est chargé par le code actuel, rien n'est perdu. */
   sh('adb uninstall app.akiletour'); sh(`adb install -r ${d1}`); ok(true, 'installation de la version de test v1 (déboguable)');
-  await start(); c = await cdp();
+  await reopen();
   if (!dataset) dataset = await createDataset();
   else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), localStorage.setItem('${KEY}.ts', String(Date.now())), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
   await clickSel('.card[data-act=open]'); await sleep(1);          // une écriture par l'appli elle-même
@@ -170,7 +179,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     sh('adb exec-out screencap -p > e2e-out/clavier.png');
     if (!ime) note('le clavier ne s\'est pas affiché sur cette image (pas de test de réservation)');
     else {
-      const kb = +(await c.ev("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0"));
+      let kb = 0; for (let i = 0; i < 10 && kb <= 100; i++) { kb = +(await c.ev("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0")); if (kb <= 100) await sleep(1); }
       ok(kb > 100, 'clavier affiché : la page réserve la place (--kb=' + kb + ' px CSS)');
       const vis = await c.ev("(function(){var e=document.activeElement,b=e.getBoundingClientRect();return b.bottom<=innerHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb'))||0)+2})()");
       ok(vis === true, 'le champ actif reste au-dessus du clavier');
