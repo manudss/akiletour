@@ -106,7 +106,8 @@ public class MainActivity extends Activity {
                     /* Le clavier ne redimensionne pas la WebView : la page réserve elle-même la place. */
                     final float d = getResources().getDisplayMetrics().density;
                     final int kbCss = Math.round(kb / d);
-                    web.evaluateJavascript("window.__kb && window.__kb(" + kbCss + ")", null);
+                    /* Android 15+ (bord à bord) : la page réserve la place du clavier. Avant : la fenêtre se redimensionne, la page ne réserve rien. */
+                    web.evaluateJavascript("window.__kb && window.__kb(" + (Build.VERSION.SDK_INT >= 35 ? kbCss : 0) + ")", null);
                 } else {
                     l = in.getSystemWindowInsetLeft(); t = in.getSystemWindowInsetTop();
                     r = in.getSystemWindowInsetRight(); bt = in.getSystemWindowInsetBottom();
@@ -115,7 +116,8 @@ public class MainActivity extends Activity {
                 return in;
             }
         });
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        if (Build.VERSION.SDK_INT >= 35) getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        else getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         setContentView(root);
         /* Android 13+ : le geste retour passe par ce rappel (onBackPressed n'est plus appelé avec la cible 36). */
         if (Build.VERSION.SDK_INT >= 33) {

@@ -174,13 +174,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     const xml = sh('adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml');
     const m = xml.match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
     const ox = m ? +m[1] : 0, oy = m ? +m[2] : 0;
+    const h0 = await c.ev('innerHeight');
     sh(`adb shell input tap ${Math.round(ox + r.x * r.dpr)} ${Math.round(oy + r.y * r.dpr)}`); await sleep(3);
     const ime = /mInputShown=true/.test(sh("adb shell dumpsys input_method | grep -E 'mInputShown' || true"));
     sh('adb exec-out screencap -p > e2e-out/clavier.png');
     if (!ime) note('le clavier ne s\'est pas affiché sur cette image (pas de test de réservation)');
     else {
-      let kb = 0; for (let i = 0; i < 10 && kb <= 100; i++) { kb = +(await c.ev("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0")); if (kb <= 100) await sleep(1); }
-      ok(kb > 100, 'clavier affiché : la page réserve la place (--kb=' + kb + ' px CSS)');
+      /* API 35+ : la page réserve la place (--kb) ; avant : la fenêtre se redimensionne (innerHeight diminue). */
+      let kb = 0, h1 = h0; for (let i = 0; i < 10 && kb <= 100 && h0 - h1 <= 100; i++) { kb = +(await c.ev("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0")); h1 = await c.ev('innerHeight'); if (kb <= 100 && h0 - h1 <= 100) await sleep(1); }
+      ok(kb > 100 || h0 - h1 > 100, 'clavier affiché : la place est réservée (--kb=' + kb + ' px CSS, innerHeight ' + h0 + ' puis ' + h1 + ')');
       const vis = await c.ev("(function(){var e=document.activeElement,b=e.getBoundingClientRect();return b.bottom<=innerHeight-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb'))||0)+2})()");
       ok(vis === true, 'le champ actif reste au-dessus du clavier');
       sh('adb shell input text Zoe'); await sleep(1);
