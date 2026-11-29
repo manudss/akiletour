@@ -33,12 +33,15 @@ public class MainActivity extends Activity {
         else { ko++; Log.e(T, "ECHEC: " + nom + " " + detail); }
     }
 
+    static volatile boolean demarre = false;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.loadDataWithBaseURL("file:///android_asset/", "<html><body><div id='x'>vide</div><script>window.onTour=function(s){document.getElementById('x').textContent=s;document.title=s;};</script></body></html>", "text/html", "utf-8", null);
         setContentView(web);
+        if (demarre) return; // l'activité peut être recréée : l'essai ne tourne qu'une fois
+        demarre = true;
         new Thread(() -> {
             try { essai(); } catch (Throwable e) { ko++; Log.e(T, "ECHEC: exception " + e); }
             Log.i(T, ko == 0 ? "ESSAI SDK OK" : "ESSAI SDK ECHEC " + ko);
