@@ -135,6 +135,11 @@ public class SyncBridge {
         if (m.contains("NETWORK") || m.contains("Unable to resolve host") || m.contains("UNAVAILABLE")) return "reseau";
         return "erreur";
     }
+    private static String detailErreur(Throwable t) {
+        Throwable r = t;
+        while (r.getCause() != null && r.getCause() != r) r = r.getCause();
+        return codeErreur(t) + " (" + r.getClass().getSimpleName() + ")";
+    }
     private static String erreur(Throwable t) {
         try {
             JSONObject o = new JSONObject();
@@ -217,9 +222,9 @@ public class SyncBridge {
             etapes.put(nommer("écriture et lecture de sa fiche de test", d.exists() && d.getBoolean("ok") == Boolean.TRUE, ""));
         } catch (Exception e) { etapes.put(nommer("écriture et lecture de sa fiche de test", false, codeErreur(e))); }
         try { attente(f.collection("groupes").document("sonde-inexistante").get()); etapes.put(nommer("lecture d'un groupe sans être membre refusée", false, "acceptée")); }
-        catch (Exception e) { etapes.put(nommer("lecture d'un groupe sans être membre refusée", "refuse".equals(codeErreur(e)), codeErreur(e))); }
+        catch (Exception e) { etapes.put(nommer("lecture d'un groupe sans être membre refusée", "refuse".equals(codeErreur(e)), detailErreur(e))); }
         try { attente(f.collection("installation").document("amorce").get()); etapes.put(nommer("code d'installation illisible", false, "lisible")); }
-        catch (Exception e) { etapes.put(nommer("code d'installation illisible", "refuse".equals(codeErreur(e)), codeErreur(e))); }
+        catch (Exception e) { etapes.put(nommer("code d'installation illisible", "refuse".equals(codeErreur(e)), detailErreur(e))); }
         boolean ok = true;
         for (int i = 0; i < etapes.length(); i++) ok = ok && etapes.getJSONObject(i).getBoolean("ok");
         return new JSONObject().put("ok", ok).put("etapes", etapes).toString();

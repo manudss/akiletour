@@ -56,7 +56,9 @@ async function cdpPour(pkg, port) {
     wait[i] = m => { clearTimeout(t); if (m.result && m.result.exceptionDetails) console.log('note: exception JS (' + pkg + ') : ' + JSON.stringify(m.result.exceptionDetails).slice(0, 300)); res(m.result && m.result.result ? m.result.result.value : undefined); };
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
   });
-  return { ev, close: () => ws.close() };
+  /* Evaluation a timeout court, jamais fatale : pour le diagnostic et les sondes de vie. */
+  const evDouce = (expr, sec) => Promise.race([ev(expr), sleep(sec || 10).then(() => undefined)]);
+  return { ev, evDouce, close: () => ws.close() };
 }
 
 const J = s => JSON.stringify(s);
@@ -76,6 +78,13 @@ async function clic(c, expr, nom) {
   console.log('ok: clic « ' + nom + ' »');
 }
 const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'); };
+/* Reconnecte le pilotage d'une appli si son WebView a ete gelee ou tuee en arriere-plan. */
+async function vivant(cli, pkg, port) {
+  if (cli) { const v = await cli.evDouce('1+1', 6); if (v === 2) return cli; console.log('note: ' + pkg + ' ne repondait plus, reconnexion du pilotage'); }
+  try { cli && cli.close(); } catch (e) { }
+  avantPlan(pkg); await sleep(3);
+  return cdpPour(pkg, port);
+}
 /* Capture d'ecran reelle du premier plan (artefact e2e-out). */
 const shb = c => execSync(c, { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' });
 async function shot(nom, pkg) {
@@ -111,7 +120,7 @@ async function diag() {
   try { fs.writeFileSync('e2e-out/echec.png', shb('adb exec-out screencap -p')); } catch (e) { }
   for (const [nom, cli] of [['A', cA], ['B', cB]]) {
     if (!cli) continue;
-    try { console.log('diag ' + nom + ' : ' + JSON.stringify(String(await cli.ev(`document.body.innerText`)).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
+    try { const t = await cli.evDouce(`document.body.innerText`, 10); console.log('diag ' + nom + ' : ' + JSON.stringify(String(t === undefined ? '<muet>' : t).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
   }
   try { console.log('diag logcat :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge' | tail -30 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
@@ -179,7 +188,7 @@ async function diag() {
   await aller(cB, 'home');
 
   /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
-  avantPlan(PKGA); await sleep(2);
+  cA = await vivant(cA, PKGA, 9222);
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
@@ -197,6 +206,7 @@ async function diag() {
   ok(true, 'A : roue « Taches » partagee dans le groupe (creation + acces + annonces)');
 
   /* ---- B : la roue arrive EN DIRECT, accueil reste ouvert depuis l'inscription ---- */
+  if ((await cB.evDouce('1+1', 6)) !== 2) arret('harnais : la WebView de B a ete gelee ou tuee en arriere-plan pendant le partage (ecoute live non mesurable sur ce run)');
   await attend(cB, `(window.__akApp.getState().tours.length === 1 && !!window.__akApp.getState().tours[0].sync)`, 'roue recue en direct chez B', 90);
   ok(true, 'B : la roue partagee par A arrive en direct, sans relance ni geste (ecoute native)');
   await attend(cB, `${corps}.includes('Taches')`, 'accueil de B repeint en direct', 30);
@@ -204,6 +214,7 @@ async function diag() {
   await shot('04-b-accueil-roue.png', PKGB);
 
   /* ---- Conflit : A et B ouvrent la MEME case et valident en meme temps ---- */
+  cA = await vivant(cA, PKGA, 9222);
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cA, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier A');
   await clic(cA, CASE(0), 'case 1 (A)');
@@ -238,6 +249,7 @@ async function diag() {
   await shot('05-a-calendrier-direct.png', PKGA);
 
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */
+  cA = await vivant(cA, PKGA, 9222);
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
@@ -249,6 +261,7 @@ async function diag() {
   ok(true, 'A : Bob retire du groupe (revocation)');
 
   /* ---- B, toujours ouvert : tente de valider -> refus visible, donnees conservees ---- */
+  if ((await cB.evDouce('1+1', 6)) !== 2) arret('harnais : la WebView de B a ete gelee ou tuee en arriere-plan pendant la revocation (refus en direct non mesurable sur ce run)');
   await sleep(3);
   await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B (case 3)');
