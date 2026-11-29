@@ -311,7 +311,7 @@
       var i = L.dayIndex(st, day), dn = +day.slice(8), open = i >= 0 && !!t.opened[i], isToday = day === today, canOpen = isToday && i >= 0 && !open;
       var state = open ? ', ouverte' : canOpen ? ', à ouvrir' : i < 0 ? ', avant le début' : day < today ? ', non ouverte, reste fermée' : ', verrouillée';
       h += '<button class="case dc' + (open ? ' open' : '') + (canOpen ? ' next' : '') + (day > today ? ' locked' : '') + ((day < today || i < 0) && !open ? ' missed' : '') + '" style="background:' + th[1] + '" data-act="dcase" data-d="' + day + '" ' + (!open && !canOpen ? 'aria-disabled="true"' : '') +
-        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="dn">' + dn + '</span>' + (open ? surprise(t, i) + '<span class="ck">✓</span>' : '') + '</button>';
+        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '">' + (open ? '<span class="in" style="background:' + th[2] + '">' + surprise(t, i) + '<span class="ck">✓</span></span><span class="door">' + dn + '</span>' : '<span class="dn">' + dn + '</span>') + '</button>';
     });
     h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
     $app.innerHTML = h;
