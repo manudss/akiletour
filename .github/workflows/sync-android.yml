@@ -18,9 +18,10 @@ jobs:
         working-directory: proto-sync
         run: |
           npm install --no-audit --no-fund
-          nohup ./node_modules/.bin/firebase emulators:start --only auth,firestore --project demo-akiletour --config firebase.ci.json > ../firebase-emu.log 2>&1 &
+          RUNNER_TRACKING_ID="" setsid nohup ./node_modules/.bin/firebase emulators:start --only auth,firestore --project demo-akiletour --config firebase.ci.json > ../firebase-emu.log 2>&1 &
           for i in $(seq 1 60); do grep -q "All emulators ready" ../firebase-emu.log && break; sleep 2; done
           grep -q "All emulators ready" ../firebase-emu.log
+          (curl -s -o /dev/null -w "auth %{http_code}\n" http://127.0.0.1:19099/ || true)
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
