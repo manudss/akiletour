@@ -201,6 +201,129 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
       ok(/Zoe/.test(await c.ev('document.activeElement.value')), 'saisie au clavier reçue dans le champ');
     }
   }
+
+  /* F. Calendrier par dates (parcours Android) : création, case du jour, jours interdits, navigation, redémarrage,
+     changement de jour, export/import des deux modes, roues existantes intactes. */
+  c.close(); sh('adb shell am force-stop app.akiletour'); await sleep(1); await reopen();
+  const shotF = n => sh(`adb exec-out screencap -p > e2e-out/${n}.png`);
+  const stateF = async () => JSON.parse(await c.ev(`localStorage.getItem('${KEY}')`));
+  const todayF = () => c.ev("AkLogic.ymd(new Date())");
+  const addD = (d, n) => c.ev(`AkLogic.addDays(${JSON.stringify(d)}, ${n})`);
+  const existingBefore = await stateF();
+  const evClick = sel => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`);
+  /* F1. Création en mode dates par l'interface */
+  await c.ev("document.querySelector('[data-act=back]') && document.querySelector('[data-act=back]').click(), 1"); await sleep(1);
+  await clickSel('[data-act=new]'); await sleep(1);
+  await setVal('#f-name', 'Cal e2e');
+  for (let i = 0; i < 3; i++) await clickSel('[data-act=addp]');
+  for (let i = 0; i < 2; i++) await clickSel('[data-act=addk]');
+  ['Ana-cal', 'Ben-cal', 'Cleo-cal'].forEach(() => 0);
+  const pcal = ['Ana-cal', 'Ben-cal', 'Cleo-cal'], kcal = ['Plantes cal', 'Poubelles cal'];
+  for (let i = 0; i < 3; i++) await setVal(`[data-p="${i}"]`, pcal[i]);
+  for (let i = 0; i < 2; i++) await setVal(`[data-k="${i}"]`, kcal[i]);
+  await setVal('#f-cal', 'd'); await sleep(1);
+  ok(await c.ev("!!document.getElementById('f-start') && !document.getElementById('f-cases')"), 'calendrier par dates : champ du premier jour présent, plus de nombre de cases');
+  await clickSel('[data-act=cal]'); await sleep(1);
+  const today = await todayF();
+  ok(await c.ev("document.querySelectorAll('.dgrid .case.next').length") === 1, 'une seule case ouvrable (celle du jour)');
+  ok(await c.ev(`document.querySelector('.dgrid .case.next').getAttribute('data-d')`) === today, 'la case ouvrable est celle d\'aujourd\'hui (' + today + ')');
+  shotF('cal-1-creation');
+  /* F2. Futur et passé interdits */
+  const tomorrow = await addD(today, 1), yesterday = await addD(today, -1);
+  const clickDay = d => c.ev(`(function(){var e=document.querySelector('.dgrid .case[data-d="${d}"]'); if(!e) return 'absent'; e.click(); return 'ok'})()`);
+  const cellNow = async d => c.ev(`(function(){var e=document.querySelector('.dgrid .case[data-d="${d}"]'); return e? e.className : 'absent'})()`);
+  if ((await cellNow(tomorrow)) !== 'absent') { await clickDay(tomorrow); await sleep(1); }
+  ok((await stateF()).tours.find(t => t.name === 'Cal e2e').opened[1] === undefined && await c.ev("!document.getElementById('bigcase')"), 'jour futur : case non ouvrable');
+  /* F3. Ouverture et validation du jour */
+  await clickDay(today); await sleep(6);
+  await clickSel('[data-act=valid]'); await sleep(1.5);
+  let tc = (await stateF()).tours.find(t => t.name === 'Cal e2e');
+  ok(tc.cal && tc.cal.type === 'dates' && tc.history.length === 1 && tc.history[0].n === 0 && tc.opened[0].validated === true, 'case du jour ouverte et validée (indice 0, mode dates enregistré)');
+  ok(/ open/.test(await cellNow(today)), 'la case du jour s\'affiche ouverte');
+  shotF('cal-2-jour-valide');
+  /* F4. Navigation entre mois et retour à aujourd'hui */
+  const m0 = await c.ev("document.getElementById('monthname').textContent");
+  for (let i = 0; i < 3; i++) await evClick('[data-act=mnext]');
+  await sleep(0.5);
+  const m1 = await c.ev("document.getElementById('monthname').textContent");
+  ok(m1 !== m0 && await c.ev("!!document.querySelector('[data-act=mtoday]')"), 'navigation : le mois change et "Revenir à aujourd\'hui" apparaît (' + m0 + ' puis ' + m1 + ')');
+  shotF('cal-3-mois-futur');
+  await evClick('[data-act=mtoday]'); await sleep(0.5);
+  ok(await c.ev("document.getElementById('monthname').textContent") === m0 && await c.ev("!document.querySelector('[data-act=mtoday]')"), 'retour au mois actuel');
+  /* F5. Conservation après redémarrage */
+  c.close(); sh('adb shell input keyevent KEYCODE_HOME'); await sleep(2); sh('adb shell am force-stop app.akiletour'); await reopen();
+  await clickSel('.card[data-act=open]'); await sleep(0.5);
+  const names = await c.ev("[].map.call(document.querySelectorAll('.card b'), function(b){return b.textContent})");
+  await c.ev(`(function(){var cs=[].slice.call(document.querySelectorAll('.card[data-act=open]')); var c=cs.filter(function(x){return /Cal e2e/.test(x.textContent)})[0]; c && c.click(); return 1})()`); await sleep(1);
+  if (await c.ev("!document.querySelector('.dgrid')")) { await c.ev("document.querySelector('[data-act=back]') && document.querySelector('[data-act=back]').click(), 1"); await sleep(1);
+    await c.ev(`(function(){var cs=[].slice.call(document.querySelectorAll('.card[data-act=open]')); var c=cs.filter(function(x){return /Cal e2e/.test(x.textContent)})[0]; c && c.click(); return 1})()`); await sleep(1); }
+  tc = (await stateF()).tours.find(t => t.name === 'Cal e2e');
+  ok(tc.history.length === 1 && /open/.test(await cellNow(today)), 'après redémarrage : la case du jour reste ouverte et l\'historique est conservé');
+  /* F6. Changement de jour réel (horloge de l'émulateur, +3 jours) : jours sautés fermés, historique conservé */
+  let rooted = false;
+  try { sh('adb root'); await sleep(3); sh('adb wait-for-device'); rooted = /uid=0/.test(sh('adb shell id || true')); } catch (e) { rooted = false; }
+  if (!rooted) note('changement de jour impossible sur cette image (pas d\'accès root pour régler l\'horloge) : parcours de changement de jour non vérifié');
+  else {
+    const stamp = n => { const d = new Date(Date.now() + n * 86400000); const p2 = x => ('0' + x).slice(-2); return p2(d.getUTCMonth() + 1) + p2(d.getUTCDate()) + '12' + '00' + d.getUTCFullYear(); };
+    sh('adb shell settings put global auto_time 0'); sh('adb shell settings put global auto_time_zone 0');
+    c.close(); sh('adb shell am force-stop app.akiletour');
+    sh(`adb shell date -u ${stamp(3)}.00`); await sleep(2);
+    await reopen();
+    const histBefore = JSON.stringify(tc.history);
+    await c.ev(`(function(){var cs=[].slice.call(document.querySelectorAll('.card[data-act=open]')); var c=cs.filter(function(x){return /Cal e2e/.test(x.textContent)})[0]; c && c.click(); return 1})()`); await sleep(1);
+    const today2 = await todayF();
+    ok(today2 !== today, 'l\'horloge de l\'appli a changé de jour (' + today + ' puis ' + today2 + ')');
+    const mid = await addD(today, 1);
+    ok(/missed/.test(await cellNow(mid)) && !/open/.test(await cellNow(mid)), 'jour sauté : case fermée et grisée');
+    await clickDay(mid); await sleep(1);
+    ok((await stateF()).tours.find(t => t.name === 'Cal e2e').opened[1] === undefined && await c.ev("!document.getElementById('bigcase')"), 'jour sauté : impossible à ouvrir après coup');
+    ok(/ next/.test(await cellNow(today2)) && /open/.test(await cellNow(today)), 'nouveau jour ouvrable, ancien jour toujours ouvert');
+    shotF('cal-4-jours-sautes');
+    await clickDay(today2); await sleep(6);
+    await clickSel('[data-act=valid]'); await sleep(1.5);
+    tc = (await stateF()).tours.find(t => t.name === 'Cal e2e');
+    ok(JSON.stringify(tc.history.slice(0, 1)) === histBefore && tc.history.length === 2 && tc.history[1].n === 3, 'historique conservé et jour +3 validé (indices 0 puis 3, jours 1 et 2 ignorés)');
+    shotF('cal-5-apres-changement-de-jour');
+    sh(`adb shell date -u ${stamp(0)}.00`); sh('adb shell settings put global auto_time 1');
+    c.close(); sh('adb shell am force-stop app.akiletour'); await reopen();
+  }
+  /* F7. Roues existantes intactes */
+  const nowSt = await stateF();
+  for (const t0 of existingBefore.tours) {
+    const t1 = nowSt.tours.find(x => x.id === t0.id), adds = [], d = t1 ? diff(t0, t1, 'roue ' + t0.name, adds) : ['roue disparue'];
+    ok(d.length === 0 && !t1.cal, 'roue existante "' + t0.name + '" : inchangée, toujours en mode nombre de tours (' + d.slice(0, 2).join(' ; ') + ')');
+  }
+  /* F8. Export et import des deux modes par l'interface */
+  const homeF = async () => { for (let i = 0; i < 3 && await c.ev("!document.querySelector('[data-act=io]')"); i++) { await evClick('[data-act=back]'); await sleep(0.7); } };
+  await homeF();
+  const nT0 = nowSt.tours.length;
+  await clickSel('[data-act=io]'); await sleep(0.5); await clickSel('[data-dlg="1"]'); await sleep(0.7);
+  const full = JSON.parse(await c.ev("document.getElementById('io').value"));
+  ok(full.tours.length === nT0 && full.tours.some(t => t.name === 'Cal e2e' && t.cal && t.cal.type === 'dates' && t.history.length >= 1) && full.tours.some(t => !t.cal), 'export complet : les deux modes présents, historique du mode dates inclus');
+  const fullTxt = await c.ev("document.getElementById('io').value");
+  await c.ev("document.querySelector('[name=exm][value=model]').click(), 1"); await sleep(0.5);
+  const model = JSON.parse(await c.ev("document.getElementById('io').value"));
+  ok(model.model === true && model.tours.every(t => t.history.length === 0 && Object.keys(t.opened).length === 0) && model.tours.find(t => t.name === 'Cal e2e').cal.start === null, 'export modèle : sans historique, mode dates gardé, date de départ vide');
+  const modelTxt = await c.ev("document.getElementById('io').value");
+  shotF('cal-6-export');
+  const importTxt = async txt => {
+    await clickSel('[data-dlg="0"]'); await sleep(0.5); await clickSel('[data-dlg="2"]'); await sleep(0.5);
+    await c.ev(`(function(){var e=document.getElementById('io-in'); e.value=${JSON.stringify(txt)}; e.dispatchEvent(new Event('input',{bubbles:true})); return 1})()`);
+    await clickSel('[data-dlg="1"]'); await sleep(0.7); await clickSel('[data-dlg="1"]'); await sleep(1);
+  };
+  await importTxt(fullTxt);
+  let s2 = await stateF();
+  ok(s2.tours.length === nT0 * 2 && s2.tours.filter(t => t.cal && t.cal.type === 'dates').length === 2 && s2.tours.filter(t => /^Cal e2e/.test(t.name)).every(t => t.history.length >= 1), 'import complet : roues ajoutées, mode dates et historiques conservés');
+  await homeF(); await clickSel('[data-act=io]'); await sleep(0.5); await importTxt(modelTxt);
+  s2 = await stateF();
+  const imp = s2.tours.filter(t => /^Cal e2e/.test(t.name) && t.history.length === 0);
+  ok(imp.length === 1 && imp[0].cal.type === 'dates', 'import modèle : roue en mode dates ajoutée sans historique');
+  await homeF();
+  await c.ev(`(function(){var cs=[].slice.call(document.querySelectorAll('.card[data-act=open]')); var c=cs.filter(function(x){return x.textContent.indexOf(${JSON.stringify(imp[0].name)})>=0})[0]; c && c.click(); return 1})()`); await sleep(1);
+  ok(await c.ev("!!document.querySelector('.dgrid .case.next')"), 'roue importée en mode dates : calendrier affiché avec la case du jour ouvrable');
+  shotF('cal-7-import-modele');
+  for (const t0 of existingBefore.tours) { const t1 = s2.tours.find(x => x.id === t0.id); ok(t1 && diff(t0, t1, 'x', []).length === 0, 'après imports : roue "' + t0.name + '" intacte'); }
+  noCrash('mode dates : aucun plantage');
   c.close();
   console.log('Android E2E OK');
 })().catch(e => { console.error(e.stack || e.message); process.exit(1); });
