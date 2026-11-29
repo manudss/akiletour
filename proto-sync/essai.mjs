@@ -1,7 +1,9 @@
 // Essai du prototype de synchro sur l'émulateur Firebase (Auth + Firestore), via l'API REST.
-const P = 'demo-akiletour';
-const FS = `http://127.0.0.1:18080/v1/projects/${P}/databases/(default)/documents`;
-const AUTH = `http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake`;
+// Mode réel : REEL_PROJET, REEL_CLE et REEL_CODE (variables d'environnement) visent un vrai projet Firebase.
+const REEL = !!process.env.REEL_PROJET;
+const P = REEL ? process.env.REEL_PROJET : 'demo-akiletour';
+const FS = REEL ? `https://firestore.googleapis.com/v1/projects/${P}/databases/(default)/documents` : `http://127.0.0.1:18080/v1/projects/${P}/databases/(default)/documents`;
+const AUTH = REEL ? `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${process.env.REEL_CLE}` : `http://127.0.0.1:19099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake`;
 const DOC = (path) => `projects/${P}/databases/(default)/documents/${path}`;
 let ok = 0, ko = 0;
 const t = (nom, cond, detail = '') => { if (cond) { ok++; console.log('ok: ' + nom); } else { ko++; console.log('ECHEC: ' + nom + ' ' + detail); } };
@@ -26,7 +28,7 @@ const A = await anon(), B = await anon(), C = await anon(), D = await anon();
 const future = new Date(Date.now() + 3 * 86400e3), past = new Date(Date.now() - 86400e3);
 
 // 1. Amorçage (code d'installation dans les règles, document amorce écrit par le client mais illisible)
-const SECRET = 'REMPLACER_PAR_LE_CODE_D_INSTALLATION';
+const SECRET = REEL ? process.env.REEL_CODE : 'REMPLACER_PAR_LE_CODE_D_INSTALLATION';
 const boot = (u, nom, code, g = 'g1') => commit(u.tok, [set('installation/amorce', { code }, { exists: false }), set(`groupes/${g}`, { nom, organisateur: u.uid }, { exists: false }), set(`groupes/${g}/membres/${u.uid}`, { nom, role: 'organisateur', code: '-' }, { exists: false })]);
 let r = await boot(B, 'Pirate', 'MAUVAIS');
 t('amorçage : refusé avec un mauvais code', r.s !== 200);
@@ -39,7 +41,7 @@ t('amorçage : second groupe avec le même code refusé (code à usage unique)',
 r = await get(A.tok, 'installation/amorce');
 t('le code d\'installation n\'est lisible par aucun client (pas même l\'organisateur)', r.s === 403);
 r = await get(A.tok, 'groupes/g1');
-t('le document du groupe ne contient pas le code', r.s === 200 && !JSON.stringify(r.j).includes('REMPLACER'));
+t('le document du groupe ne contient pas le code', r.s === 200 && !JSON.stringify(r.j).includes(SECRET));
 
 // 2. Invitations
 r = await commit(A.tok, [set('groupes/g1/invitations/INV1', { utilise: false, expire: future, par: A.uid }), set('groupes/g1/invitations/INV2', { utilise: false, expire: past, par: A.uid }), set('groupes/g1/invitations/INV3', { utilise: false, expire: future, par: A.uid })]);
