@@ -326,7 +326,9 @@ async function diag() {
   const gid = await cA.ev(`window.AkSync._etat().groupe.id`);
   const rid = await cA.ev(`window.__akApp.getState().tours[0].sync.roue`);
   const urlDoc = 'http://127.0.0.1:18080/v1/projects/demo-akiletour/databases/(default)/documents/groupes/' + gid + '/roues/' + rid + '/tours/0';
-  const repDoc = await fetch(urlDoc);
+  /* Bearer owner : convention de la suite d'emulateurs — lecture administrative, les regles
+     ne s'appliquent pas (leur refus aux non-membres est prouve ailleurs par les flux app). */
+  const repDoc = await fetch(urlDoc, { headers: { Authorization: 'Bearer owner' } });
   const txtDoc = await repDoc.text();
   if (!repDoc.ok) throw new Error('lecture du document officiel impossible : ' + repDoc.status + ' ' + txtDoc.slice(0, 120) + ' (url: ' + urlDoc + ')');
   const docOff = JSON.parse(txtDoc);
