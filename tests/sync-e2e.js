@@ -19,7 +19,8 @@ process.on('unhandledRejection', e => arret('promesse rejetee : ' + (e && e.mess
 let fini = false;
 process.on('exit', c => { if (!fini && c === 0) { console.error("ECHEC: arret avant la fin (marqueur 'Sync e2e OK' absent)"); process.exitCode = 1; } });
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
-const ok = (c, m) => { if (!c) arret(m); console.log('ok: ' + m); };
+/* ok() lève (et non quitte) : le catch principal déverse le diagnostic (espion, états) avant la sortie. */
+const ok = (c, m) => { if (!c) throw new Error(m); console.log('ok: ' + m); };
 fs.mkdirSync('e2e-out', { recursive: true });
 
 const PKGA = 'app.akiletour', PKGB = 'app.akiletour.b';
@@ -250,9 +251,16 @@ async function diag() {
   await attend(cA, `${NBHIST} === 1`, 'historique A = 1 tour', 90);
   await attend(cB, `${NBHIST} === 1`, 'historique B = 1 tour', 90);
   const hA = await cA.ev(HIST), hB = await cB.ev(HIST);
-  ok(hA === hB, 'conflit : un seul tour retenu, historiques identiques des deux cotes (premier gagnant)');
+  /* L'assertion métier porte sur le CONTENU des historiques, pas sur l'ordre de sérialisation
+     des clés : la copie adoptée transite par Firestore/Java, qui ne conserve pas l'ordre
+     d'insertion. Comparaison canonique (clés triées récursivement), preuves imprimées au vert. */
+  const canon = x => JSON.stringify(JSON.parse(x), (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
+  if (hA !== hB && canon(hA) === canon(hB)) console.log('note: historiques identiques au contenu, ordre des clés seul différent (transit Firestore)');
+  ok(canon(hA) === canon(hB), 'conflit : un seul tour retenu, historiques identiques des deux cotes (premier gagnant)');
+  console.log('preuve hA : ' + String(hA).slice(0, 500));
+  console.log('preuve hB : ' + String(hB).slice(0, 500));
   const oA = await cA.ev(OUVERTS), oB = await cB.ev(OUVERTS);
-  ok(oA === oB, 'conflit : le perdant a adopte le resultat officiel (cases ouvertes identiques)');
+  ok(canon(oA) === canon(oB), 'conflit : le perdant a adopte le resultat officiel (cases ouvertes identiques)');
   const auteur = (await cA.ev(`(window.__akApp.getState().tours[0].history[0]||{}).auteur || ''`));
   ok(auteur.length > 0, 'conflit : le tour retenu est signe par son auteur (' + (auteur === (await cA.ev(`window.AkSync && AkSync.uid && AkSync.uid()`)) ? 'A' : 'B') + ')');
 
