@@ -23,8 +23,8 @@ const ok = (c, m) => { if (!c) arret(m); console.log('ok: ' + m); };
 fs.mkdirSync('e2e-out', { recursive: true });
 
 const PKGA = 'app.akiletour', PKGB = 'app.akiletour.b';
-const APKA = 'app/build/outputs/apk/debug/app-a-debug.apk';
-const APKB = 'app/build/outputs/apk/debug/app-b-debug.apk';
+const APKA = '.e2e-apk/app-a-debug.apk';
+const APKB = '.e2e-apk/app-b-debug.apk';
 const REGLES = 'sync/firestore.rules';
 let reglesOrig = null;
 

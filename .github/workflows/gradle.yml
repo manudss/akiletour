@@ -179,11 +179,12 @@ jobs:
         with: { gradle-version: '8.11.1' }
       - name: APKs de débogage (deux identités d'application sur le même émulateur)
         run: |
+          mkdir -p .e2e-apk
           gradle --no-daemon assembleDebug
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-a-debug.apk
+          mv app/build/outputs/apk/debug/app-debug.apk .e2e-apk/app-a-debug.apk
           gradle --no-daemon assembleDebug -PappId=app.akiletour.b
-          mv app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-b-debug.apk
-          ls -l app/build/outputs/apk/debug/
+          mv app/build/outputs/apk/debug/app-debug.apk .e2e-apk/app-b-debug.apk
+          ls -l .e2e-apk/
       - name: Émulateur Firebase sur l'hôte
         working-directory: sync
         run: |
