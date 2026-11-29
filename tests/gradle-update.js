@@ -45,7 +45,10 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   await c.ev("localStorage.setItem('akiletour.e2e-gradle','conserve'); 1");
   const avant = await c.ev("localStorage.getItem('akiletour.v1') || ''");
   ok((await c.ev("localStorage.getItem('akiletour.e2e-gradle')")) === 'conserve', 'donnée de test écrite dans la 1.0.2');
-  c.close(); sh('adb shell am force-stop app.akiletour');
+  c.close();
+  // Le localStorage de la WebView est écrit sur disque avec un léger délai : on laisse le temps et on met l'appli en arrière-plan avant de l'arrêter (sinon une écriture récente peut être perdue, défaut du test).
+  sh('adb shell input keyevent KEYCODE_HOME'); await sleep(8);
+  sh('adb shell am force-stop app.akiletour');
   const out = sh(`adb install -r ${newApk}`); ok(/Success/.test(out), "installation par-dessus la 1.0.2 réussie (même signature) : " + out);
   ok(!/versionName=1\.0\.2/.test(ver()), 'version après mise à jour : ' + ver());
   sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6);
