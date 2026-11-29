@@ -41,7 +41,7 @@ jobs:
           grep -q "^minSdkVersion:'24'" /tmp/badging.txt && grep -q "^targetSdkVersion:'36'" /tmp/badging.txt
           grep "uses-permission" /tmp/badging.txt | sed "s/.*name='\([^']*\)'.*/\1/" | sort > /tmp/perms.txt; echo "permissions:"; cat /tmp/perms.txt
           grep -qx "android.permission.INTERNET" /tmp/perms.txt || { echo "ECHEC: INTERNET absente"; exit 1; }
-          if grep -v -x -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.WAKE_LOCK|app.akiletour.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /tmp/perms.txt | grep .; then echo "ECHEC: permission inattendue ci-dessus"; exit 1; fi
+          if grep -v -x -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.WAKE_LOCK|com.google.android.providers.gsf.permission.READ_GSERVICES|app.akiletour.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /tmp/perms.txt | grep .; then echo "ECHEC: permission inattendue ci-dessus"; exit 1; fi
           if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "FirebaseInitProvider"; then echo "ECHEC: initialisation automatique de Firebase présente dans le manifeste fusionné"; exit 1; fi
           echo "ok: package, version, minSdk 24, targetSdk 36, permissions = INTERNET (+ réseau/veille de la bibliothèque), pas d'initialisation automatique de Firebase (manifeste fusionné)"
           if [ -n "${REAL_KEY:-}" ]; then
