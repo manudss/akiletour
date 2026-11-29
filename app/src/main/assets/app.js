@@ -426,7 +426,7 @@
       '<div class="sec-t">Contenu</div><label class="chk"><input type="radio" name="exm" value="full" checked> Complet : avec historique et résultats</label>' +
       '<label class="chk"><input type="radio" name="exm" value="model"> Modèle : sans historique ni résultats</label>' +
       '<label class="chk"><input type="checkbox" id="ex-anon"> Anonymiser les prénoms (Personne 1, 2...)</label>' +
-      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de roues et de options restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune roue cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
+      '<p class="note" id="ex-warn" style="margin:6px 0">Seuls les prénoms des personnes sont remplacés. Les noms de roues et d\'options restent tels quels : relisez-les avant de partager.</p><p class="note" id="ex-none" style="margin:6px 0;color:#b71c1c" hidden>Aucune roue cochée.</p><textarea id="io" rows="6" readonly aria-label="Texte exporté"></textarea>', [
       { label: 'Retour', cls: 'sec', keep: true, fn: ioDialog },
       { label: 'Copier', keep: true, fn: function () { copyText(document.getElementById('io').value); } },
       { label: 'Partager', keep: true, fn: function () { shareText(document.getElementById('io').value); } }]);
@@ -495,7 +495,7 @@
     else if (a === 'addk') { t.tasks.push({ name: 'Option ' + (t.tasks.length + 1), icon: 'Étoile' }); ensureColors(t); save(); renderEdit(); }
     else if (a === 'delk') { if (t.tasks.length > 1) { confirmBox('Retirer cette option ? Les cases déjà ouvertes gardent leur résultat.', 'Retirer', function () { t.tasks.splice(i, 1); t.plan = null; save(); renderEdit(); }); } else toast('Il faut au moins une option'); }
     else if (a === 'ikon') {
-      dialog('Icône de la option', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
+      dialog('Icône de l\'option', '<div class="icons" style="margin:0">' + Object.keys(ICONS).map(function (n) { return '<button data-pick="' + esc(n) + '" aria-label="' + esc(n) + '">' + ic(n, 24, '#004d52') + '</button>'; }).join('') + '</div>', [{ label: 'Fermer', cls: 'sec' }]);
       $dlg.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { t.tasks[i].icon = b.getAttribute('data-pick'); save(); closeDlg(); renderEdit(); }; });
     }
     else if (a === 'deltour') confirmBox('Supprimer cette roue et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
