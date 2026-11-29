@@ -3,7 +3,11 @@
    Partie 2 (APK déboguables v1 puis v2) : on pilote la vraie WebView par le protocole DevTools :
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
-const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
+const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
+const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
+process.on('uncaughtException', e => arret('exception non rattrapée : ' + (e && e.message || e)));
+process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const ok = (c, m) => { if (!c) { console.error('ECHEC: ' + m); process.exit(1); } console.log('ok: ' + m); };
 const note = m => console.log('non vérifié: ' + m);
@@ -22,7 +26,9 @@ async function cdp(soft) {
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
   let sock = '';
   for (let i = 0; i < 20 && !sock; i++) {
-    sock = sh("adb shell cat /proc/net/unix | grep webview_devtools_remote_ | awk '{print $NF}' | head -1 || true").replace('@', '');
+    // Le socket DevTools de CETTE appli (webview_devtools_remote_<pid>) : sur l'API 36 d'autres processus WebView peuvent exposer un socket, le premier de la liste n'est pas forcément le bon.
+    const apid = pid.split(/\s+/)[0];
+    sock = sh("adb shell cat /proc/net/unix | grep '" + (i < 12 ? 'webview_devtools_remote_' + apid + '$' : 'webview_devtools_remote_') + "' | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
   }
   if (soft && sock === '') return null;
@@ -30,16 +36,17 @@ async function cdp(soft) {
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;
   for (let i = 0; i < 30 && !page; i++) {
-    try { const list = await (await fetch('http://127.0.0.1:9222/json')).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
+    try { const list = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json(); page = list.find(x => x.type === 'page' && /index\.html/.test(x.url) && x.webSocketDebuggerUrl) || null; } catch (e) { }
     if (!page) await sleep(1);
   }
   if (!page) { if (soft) return null; console.error('ECHEC: page de la WebView introuvable (aucune page index.html pilotable après 30 s)'); process.exit(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  try { await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; setTimeout(() => rej(new Error('WebSocket DevTools non ouverte après 20 s')), 20000); }); }
+  catch (e) { try { ws.close(); } catch (x) { } if (soft) return null; arret(e.message); }
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
-    ev: expr => new Promise(res => { const i = ++id; wait[i] = m => res(m.result && m.result.result ? m.result.result.value : undefined); ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
+    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)), 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
     close: () => ws.close()
   };
 }
@@ -111,9 +118,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   /* Lancement avec jusqu'à 3 tentatives : la WebView d'un émulateur lent peut ne pas exposer son socket tout de suite. */
   const reopen = async () => {
     for (let a = 1; a <= 3; a++) {
-      await start(); c = await cdp(true);
+      try { await start(); c = await cdp(true); }
+      catch (e) {
+        // adb ne répond plus (vu sur l'API 36) : on le redémarre et on retente, sans masquer l'incident dans le journal.
+        note('adb sans réponse à la tentative ' + a + ' (' + String(e.message).split('\n')[0].slice(0, 80) + '), redémarrage d\'adb');
+        try { sh('adb kill-server; adb start-server; adb wait-for-device'); } catch (e2) { }
+        c = null;
+      }
       if (c) { if (a > 1) note('WebView pilotable seulement à la tentative ' + a + ' (lenteur de l\'émulateur)'); return; }
-      sh('adb shell am force-stop app.akiletour'); await sleep(2);
+      try { sh('adb shell am force-stop app.akiletour'); } catch (e) { } await sleep(2);
     }
     ok(false, 'WebView pilotable après 3 lancements');
   };

@@ -1,0 +1,209 @@
+name: release
+# Socle de release : à chaque PR fusionnée dans main (fusion ordinaire, squash ou rebase),
+# construit APK + AAB signés avec la clé stable, vérifie, puis publie une release GitHub v1.0.N.
+# Tant que main ne contient pas l'appli (scripts/build-apk.sh), le workflow ne fait rien et reste vert.
+# Sur une autre branche (feat/**) ou à la main : répétition, RIEN n'est publié, les fichiers restent en artefact.
+permissions:
+  contents: read
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'feat/**']
+concurrency:
+  # Un seul passage à la fois par branche : numéros v1.0.N calculés l'un après l'autre, sans collision.
+  # (GitHub garde qu'un passage en attente : si deux fusions se suivent de très près, le dernier main, qui contient le premier, est publié.)
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  # Liste, dans l'ordre, chaque commit de main fusionné depuis la dernière release : une release PAR fusion,
+  # même si GitHub a regroupé ou remplacé des passages en attente. Rattrapage idempotent : un commit déjà publié n'est jamais refait.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      include: ${{ steps.p.outputs.include }}
+      count: ${{ steps.p.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: 'Tests du planificateur (dépôts git jetables, fusion, squash, rebase, doublons, échec ancien)'
+        run: node .github/scripts/release-plan.test.js
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" != "true" ]; then
+            echo "include=[{\"sha\":\"$GITHUB_SHA\",\"pr\":\"\"}]" >> "$GITHUB_OUTPUT"; echo count=1 >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          node .github/scripts/release-plan.js
+  release:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: needs.plan.outputs.count != '0'
+    strategy:
+      max-parallel: 1
+      # Un échec arrête la suite : une PR en échec n'est pas dépassée en silence par une plus récente.
+      # Traitement explicite : corriger puis relancer, ou étiqueter la PR « sans-release ».
+      fail-fast: true
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+    env:
+      # Empreinte publique du certificat de signature stable. Une autre clé fait échouer le workflow.
+      EXPECTED_CERT_SHA256: 70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56
+      MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'publication' || 'repetition' }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.sha }}', persist-credentials: false }
+      - name: L'appli est-elle présente ?
+        id: app
+        run: |
+          if [ -f scripts/build-apk.sh ] && [ -f scripts/build-aab.sh ]; then echo present=true >> "$GITHUB_OUTPUT"
+          else echo present=false >> "$GITHUB_OUTPUT"; echo "::notice::Pas encore d'appli dans cette branche (scripts/build-apk.sh absent): rien à construire."; fi
+      - name: Exiger une PR fusionnée et ses contrôles verts (publication seulement)
+        id: gate
+        if: steps.app.outputs.present == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (process.env.MODE !== 'publication') { core.setOutput('allowed', 'true'); core.setOutput('pr', ''); return; }
+            const sha = '${{ matrix.sha }}';
+            const prs = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {...context.repo, commit_sha: sha});
+            const pr = prs.find(p => p.merged_at && p.base.ref === 'main');
+            if (!pr) { core.setOutput('allowed', 'false'); core.notice('Pas de PR fusionnée pour ce commit de main: aucune release.'); return; }
+            // Les contrôles sont lus sur la TÊTE de la PR (pr.head.sha), pas sur le commit de main (rebase et squash changent le sha).
+            // Si main démarre avant la fin des contrôles : on attend (jusqu'à 20 min), on ne perd pas la release en silence.
+            const need = ['build', 'emulator (34)'];
+            let missing = need, state = '';
+            for (let i = 0; i < 40; i++) {
+              const runs = await github.paginate(github.rest.checks.listForRef, {...context.repo, ref: pr.head.sha, per_page: 100});
+              // paginate renvoie déjà la liste des contrôles : l'ancienne forme (r => r.data.check_runs) donnait des éléments undefined et plantait la porte de publication.
+              const by = n => runs.filter(r => r.name === n).sort((x, y) => new Date(y.started_at) - new Date(x.started_at))[0];
+              const st = need.map(n => { const r = by(n); return !r ? 'absent' : r.status !== 'completed' ? 'en cours' : r.conclusion; });
+              missing = need.filter((n, k) => st[k] !== 'success');
+              state = need.map((n, k) => `${n}: ${st[k]}`).join(', ');
+              if (!missing.length) break;
+              if (st.some(x => x !== 'en cours' && x !== 'absent' && x !== 'success')) break; // échec définitif
+              core.info(`Contrôles pas terminés (${state}), nouvel essai dans 30 s`);
+              await new Promise(r => setTimeout(r, 30000));
+            }
+            if (missing.length) {
+              core.setOutput('allowed', 'false');
+              core.setFailed(`PR #${pr.number}, tête ${pr.head.sha.slice(0,7)}: contrôles non verts (${state}). Aucune release. Relancer ce workflow quand les contrôles sont verts.`);
+              return;
+            }
+            core.setOutput('allowed', 'true'); core.setOutput('pr', String(pr.number));
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/pr-notes.txt', `PR #${pr.number}: ${pr.title}\n\n${(pr.body || '').slice(0, 3000)}`);
+      - name: Planifier une version unique
+        id: version
+        if: steps.gate.outputs.allowed == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+            // Les tags comptent aussi : une release supprimée mais dont le tag reste ne libère pas son numéro.
+            const refs = await github.paginate(github.rest.git.listMatchingRefs, {...context.repo, ref: 'tags/v1.0.', per_page: 100});
+            const used = [...releases.map(r => r.tag_name), ...refs.map(r => r.ref.replace('refs/tags/', ''))].map(t => /^v1\.0\.(\d+)$/.exec(t)).filter(Boolean).map(m => +m[1]);
+            const n = (used.length ? Math.max(...used) : 0) + 1;
+            // versionCode au-dessus des préversions -test (jusqu'à 100010) : la 1re stable s'installe par-dessus.
+            core.setOutput('tag', `v1.0.${n}`); core.setOutput('version', `1.0.${n}`); core.setOutput('code', String(200000 + n));
+            try { await github.rest.repos.getReleaseByTag({...context.repo, tag: `v1.0.${n}`}); core.setOutput('exists', 'true'); }
+            catch (e) { if (e.status !== 404) throw e; core.setOutput('exists', 'false'); }
+      - name: Exiger la clé de signature stable
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        env:
+          KS_B64: ${{ secrets.AKILETOUR_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.AKILETOUR_KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then echo 'Clé de signature stable absente: arrêt, aucune clé de débogage utilisée.'; exit 1; fi
+          mkdir -p keystore && echo "$KS_B64" | base64 -d > keystore/release.jks
+          echo "KEYSTORE=keystore/release.jks" >> "$GITHUB_ENV"
+          echo "::add-mask::$KS_PASS"
+          echo "KEYSTORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        with: { node-version: '20' }
+      - name: Tests de logique
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        run: npm ci && npm run test:logic
+      - name: Outils Android 36 et bundletool
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          curl -sfL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $RUNNER_TEMP/bundletool.jar" | sha256sum -c -
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - name: Construire APK et AAB versionnés
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+        run: |
+          bash scripts/build-apk.sh
+          bash scripts/build-aab.sh
+          mkdir -p release
+          cp build/akiletour.apk "release/akiletour-$VERSION_NAME.apk"
+          cp build/akiletour.apk release/akiletour.apk
+          cp build/akiletour.aab "release/akiletour-$VERSION_NAME.aab"
+      - name: Vérifier signature épinglée, version, AAB (bundletool, pas la Console Play)
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true'
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          KEY_ALIAS: ${{ secrets.AKILETOUR_KEY_ALIAS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          got=$("$BT/apksigner" verify --print-certs release/akiletour.apk | awk '/SHA-256 digest/{print $NF; exit}')
+          [ "$got" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte APK inattendue: $got"; exit 1; }
+          aabgot=$(keytool -printcert -jarfile "release/akiletour-$VERSION_NAME.aab" | awk '/SHA256:/{gsub(":",""); print tolower($2); exit}')
+          [ "$aabgot" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte AAB inattendue: $aabgot"; exit 1; }
+          "$BT/aapt2" dump badging release/akiletour.apk | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          java -jar "$BUNDLETOOL" validate --bundle="release/akiletour-$VERSION_NAME.aab"
+          printf %s "$KEYSTORE_PASS" > "$RUNNER_TEMP/ks.pass"
+          java -jar "$BUNDLETOOL" build-apks --bundle="release/akiletour-$VERSION_NAME.aab" --output="$RUNNER_TEMP/test.apks" --mode=universal --ks="$KEYSTORE" --ks-pass=file:"$RUNNER_TEMP/ks.pass" --ks-key-alias="$KEY_ALIAS"
+          unzip -p "$RUNNER_TEMP/test.apks" universal.apk > "release/akiletour-$VERSION_NAME-universel.apk"
+          ugot=$("$BT/apksigner" verify --print-certs "release/akiletour-$VERSION_NAME-universel.apk" | awk '/SHA-256 digest/{print $NF; exit}')
+          [ "$ugot" = "$EXPECTED_CERT_SHA256" ] || { echo "Empreinte APK universel inattendue: $ugot"; exit 1; }
+          "$BT/aapt2" dump badging "release/akiletour-$VERSION_NAME-universel.apk" | grep -q "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          rm -f "$RUNNER_TEMP/ks.pass"
+          (cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "VERIFICATIONS OK: version $VERSION_NAME code $VERSION_CODE, empreinte conforme, AAB valide (bundletool), APK universel généré. Non vérifié ici: acceptation par la Console Google Play."
+      - name: Répétition, fichiers gardés en artefact (rien publié)
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true' && env.MODE != 'publication'
+        uses: actions/upload-artifact@v4
+        with: { name: release-repetition, path: release/ }
+      - name: Créer le brouillon, téléverser, puis publier
+        if: steps.gate.outputs.allowed == 'true' && steps.version.outputs.exists != 'true' && env.MODE == 'publication'
+        uses: actions/github-script@v7
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          PR_NUMBER: ${{ steps.gate.outputs.pr }}
+        with:
+          script: |
+            const fs = require('fs');
+            const notes = fs.readFileSync(process.env.RUNNER_TEMP + '/pr-notes.txt', 'utf8');
+            const body = `Akiletour? ${process.env.APP_VERSION}\n\nInstaller: télécharger akiletour.apk (mise à jour par-dessus la version précédente). Pour Google Play: le fichier .aab (validé par bundletool, pas encore par la Console Play).\nContrôles verts sur la PR avant fusion (logique, interface, émulateur Android 14). Pas de test sur un vrai téléphone.\n\nFusion PR #${process.env.PR_NUMBER}\n\nChangements (PR fusionnée):\n${notes}`;
+            const draft = await github.rest.repos.createRelease({...context.repo, tag_name: process.env.RELEASE_TAG, target_commitish: '${{ matrix.sha }}', name: `Akiletour? ${process.env.APP_VERSION}`, body, draft: true, prerelease: false});
+            try {
+              for (const name of fs.readdirSync('release').sort()) {
+                await github.rest.repos.uploadReleaseAsset({...context.repo, release_id: draft.data.id, name, data: fs.readFileSync(`release/${name}`)});
+              }
+              const published = await github.rest.repos.updateRelease({...context.repo, release_id: draft.data.id, draft: false, make_latest: 'true'});
+              await core.summary.addLink('Télécharger Akiletour?', published.data.html_url).write();
+            } catch (error) {
+              core.error(`Téléversement incomplet. Brouillon ${draft.data.id} conservé, non publié, rien remplacé.`);
+              throw error;
+            }
