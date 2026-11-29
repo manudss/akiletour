@@ -274,10 +274,15 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     const today2 = await todayF();
     ok(today2 !== today, 'l\'horloge de l\'appli a changé de jour (' + today + ' puis ' + today2 + ')');
     const mid = await addD(today, 1);
+    const toward = async d => { for (let i = 0; i < 3 && (await cellNow(d)) === 'absent'; i++) { await evClick('[data-act=mprev]'); await sleep(0.4); } };
+    const back = async () => { await evClick('[data-act=mtoday]'); await sleep(0.4); };
+    await toward(mid);
     ok(/missed/.test(await cellNow(mid)) && !/open/.test(await cellNow(mid)), 'jour sauté : case fermée et grisée');
     await clickDay(mid); await sleep(1);
     ok((await stateF()).tours.find(t => t.name === 'Cal e2e').opened[1] === undefined && await c.ev("!document.getElementById('bigcase')"), 'jour sauté : impossible à ouvrir après coup');
-    ok(/ next/.test(await cellNow(today2)) && /open/.test(await cellNow(today)), 'nouveau jour ouvrable, ancien jour toujours ouvert');
+    ok(/open/.test(await cellNow(today)), 'ancien jour toujours ouvert');
+    await back();
+    ok(/ next/.test(await cellNow(today2)), 'nouveau jour ouvrable');
     shotF('cal-4-jours-sautes');
     await clickDay(today2); await sleep(6);
     await clickSel('[data-act=valid]'); await sleep(1.5);
