@@ -64,7 +64,7 @@ async function cdpPour(pkg, port) {
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   const ev = expr => new Promise(res => {
     const i = ++id;
-    const t = setTimeout(() => arret('pas de reponse DevTools en 60 s (' + pkg + ') : ' + expr.slice(0, 120)), 60000);
+    const t = setTimeout(async () => { try { await diag(); } catch (e) { } arret('pas de reponse DevTools en 60 s (' + pkg + ') : ' + expr.slice(0, 120)); }, 60000);
     wait[i] = m => { clearTimeout(t); if (m.result && m.result.exceptionDetails) console.log('note: exception JS (' + pkg + ') : ' + JSON.stringify(m.result.exceptionDetails).slice(0, 300)); res(m.result && m.result.result ? m.result.result.value : undefined); };
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } }));
   });

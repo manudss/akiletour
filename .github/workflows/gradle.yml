@@ -121,6 +121,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 3072
           script: node tests/gradle-update.js
       - uses: actions/upload-artifact@v4
         if: always()
@@ -204,7 +205,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           cores: 2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 3072
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim -memory 3072
           script: node tests/sync-e2e.js
       - uses: actions/upload-artifact@v4
         if: always()

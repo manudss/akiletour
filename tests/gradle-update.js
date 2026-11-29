@@ -2,7 +2,17 @@
    Vérifie : l'installation par-dessus réussit (même signature), la version change, les données locales (localStorage de la WebView) sont conservées, l'appli démarre, aucun plantage du processus de l'appli. */
 const { execSync } = require('child_process'), fs = require('fs');
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
-const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
+const arret = m => {
+  /* Diagnostic honnête à tout point d'échec : processus, plantages, logcat, capture. */
+  try {
+    fs.writeFileSync('e2e-out/maj-diag.txt', m + '\n-- pidof --\n' + sh('adb shell pidof app.akiletour || true')
+      + '\n-- ps --\n' + sh('adb shell ps -A | grep -i akiletour || true')
+      + '\n-- crash --\n' + sh('adb logcat -d -b crash -t 100 || true')
+      + '\n-- logcat --\n' + sh('adb logcat -d -t 300 | tail -120 || true'));
+  } catch (x) { }
+  try { fs.writeFileSync('e2e-out/maj-echec.png', execSync('adb exec-out screencap -p', { maxBuffer: 64 * 1024 * 1024 })); } catch (x) { }
+  console.error('ECHEC: ' + m); process.exit(1);
+};
 process.on('uncaughtException', e => arret('exception : ' + (e && e.message || e)));
 process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
 let fini = false;
@@ -17,13 +27,6 @@ async function cdp() {
   for (let i = 0; i < 25 && !sock; i++) {
     sock = sh("adb shell cat /proc/net/unix | grep '" + (i < 15 ? 'webview_devtools_remote_' + apid + '$' : 'webview_devtools_remote_') + "' | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
-  }
-  if (sock === '') {
-    /* Diagnostic honnête avant d'échouer : l'appli tourne-t-elle ? a-t-elle planté ? rendu émulateur ? */
-    try { fs.writeFileSync('e2e-out/maj-pidof.txt', sh('adb shell pidof app.akiletour || true') + '\n-- ps --\n' + sh('adb shell ps -A | grep -i akiletour || true')); } catch (x) { }
-    try { fs.writeFileSync('e2e-out/maj-crash.txt', sh('adb logcat -d -b crash -t 200 || true')); } catch (x) { }
-    try { fs.writeFileSync('e2e-out/maj-logcat.txt', sh('adb logcat -d -t 400 || true')); } catch (x) { }
-    try { fs.writeFileSync('e2e-out/maj-echec.png', execSync('adb exec-out screencap -p', { maxBuffer: 64 * 1024 * 1024 })); } catch (x) { }
   }
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
@@ -80,7 +83,11 @@ const ver = () => sh("adb shell dumpsys package app.akiletour | grep -m1 version
   const origine = c.url; ok(origine === 'file:///android_asset/index.html', 'origine WebView avant mise à jour : ' + origine);
   await c.ev("localStorage.setItem('akiletour.e2e-gradle','conserve'); 1");
   const avant = await createDataset();
-  ok((await c.ev("localStorage.getItem('akiletour.e2e-gradle')")) === 'conserve', 'donnée de test écrite dans la 1.0.2');
+  const relu = await c.ev("localStorage.getItem('akiletour.e2e-gradle')");
+  if (relu !== 'conserve') {
+    try { console.error('diag maj stockage : ' + await c.ev("JSON.stringify({url: location.href, cles: Object.keys(localStorage), tailleV1: (localStorage.getItem('akiletour.v1')||'').length, relu: localStorage.getItem('akiletour.e2e-gradle')})")); } catch (x) { }
+  }
+  ok(relu === 'conserve', 'donnée de test écrite dans la 1.0.2');
   c.close();
   // Le localStorage de la WebView est écrit sur disque avec un léger délai : on laisse le temps et on met l'appli en arrière-plan avant de l'arrêter (sinon une écriture récente peut être perdue, défaut du test).
   sh('adb shell input keyevent KEYCODE_HOME'); await sleep(8);
