@@ -141,6 +141,10 @@ async function diag() {
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
   try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
+  // Gels WebView : distinguer boucle active (applicatif) et renderer bloqué à l'arrêt (environnement).
+  try { console.log('diag top :\n' + sh('adb shell top -b -n 2 -d 2 -m 15 | grep -E "akiletour|PID|zygote" || true')); } catch (e) { }
+  try { console.log('diag etats :\n' + sh("adb shell ps -A -o PID,STAT,NAME | grep -E 'akiletour|webview' || true")); } catch (e) { }
+  try { console.log('diag anr :\n' + sh('adb shell cat /data/anr/traces.txt 2>/dev/null | tail -60 || true')); } catch (e) { }
 }
 
 (async () => {
