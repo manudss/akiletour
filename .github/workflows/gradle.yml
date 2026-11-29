@@ -61,8 +61,9 @@ jobs:
           BT="$ANDROID_HOME/build-tools/36.0.0"; NEW=app/build/outputs/apk/release/app-release.apk
           for f in /tmp/old.apk "$NEW"; do "$BT/aapt2" dump badging "$f" | grep "^application-icon-" | sed "s#:'.*##" | sort > "/tmp/ic-$(basename $f).txt"; unzip -l "$f" | awk '{print $4}' | grep -c "^res/.*\.png$" > "/tmp/n-$(basename $f).txt"; done
           cat /tmp/ic-old.apk.txt; echo "png ancien: $(cat /tmp/n-old.apk.txt) / Gradle: $(cat /tmp/n-app-release.apk.txt)"
-          diff /tmp/ic-old.apk.txt /tmp/ic-app-release.apk.txt && echo "ok: mêmes icônes par densité"
-          diff /tmp/n-old.apk.txt /tmp/n-app-release.apk.txt && echo "ok: même nombre d'images de ressources"
+          # Les bibliothèques Firebase/Google ajoutent leurs propres ressources : on exige que toutes les icônes de l'ancien build soient présentes, et au moins autant d'images (comparaison non exacte, constat CI : 10 contre 69).
+          [ -z "$(comm -23 /tmp/ic-old.apk.txt /tmp/ic-app-release.apk.txt)" ] && echo "ok: toutes les densités d'icônes de l'ancien build sont présentes" || { echo "ECHEC: densité d'icône manquante"; exit 1; }
+          [ "$(cat /tmp/n-app-release.apk.txt)" -ge "$(cat /tmp/n-old.apk.txt)" ] && echo "ok: au moins autant d'images de ressources" || { echo "ECHEC: images manquantes"; exit 1; }
       - name: Installer l'APK Gradle (AAB validé par bundletool)
         run: |
           curl -sfL -o "$RUNNER_TEMP/bt.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
