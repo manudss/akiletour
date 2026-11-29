@@ -88,7 +88,8 @@ const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent
 const instrumenter = c => c.evDouce(`(function(){
   window.__synclog = window.__synclog || [];
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
-  if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', json); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
+  if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
+  if (window.AkSync && AkSync.appel && !AkSync.appel.__espion) { var p = AkSync.appel.bind(AkSync); AkSync.appel = function(cb, action, params){ cap('app', cb + ' ' + action); return p(cb, action, params); }; AkSync.appel.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8);
 
@@ -263,6 +264,7 @@ async function diag() {
   await attend(cB, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier B');
   await clic(cB, CASE(0), 'case 1 (B)');
   await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 1 ouverte chez B');
+  const tConflit = Date.now();
   await Promise.all([
     clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)'),
     clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B)')
@@ -289,6 +291,20 @@ async function diag() {
      qu'il ait navigue au calendrier avant de poursuivre. */
   await attend(cB, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier B (flux de validation termine)', 90);
 
+  /* Attribution exacte : l'espion dit quel client a reellement gagne (reponse ok:true a SON
+     validerTour, raison existe chez l'autre) ; l'auteur conserve doit etre l'uid du gagnant. */
+  const resValider = c => c.ev(`(function(){
+    var l = window.__synclog || [], app = {}, i, m;
+    for (i = 0; i < l.length; i++) if (l[i].k === 'app' && l[i].t >= ${tConflit}) { m = l[i].j.split(' '); if (m[1] === 'validerTour') app[m[0]] = true; }
+    for (i = 0; i < l.length; i++) if (l[i].k === 'res' && l[i].t >= ${tConflit}) { m = l[i].j.split(' '); if (app[m[0]]) return l[i].j.slice(m[0].length + 1); }
+    return '';
+  })()`);
+  const rA = await resValider(cA), rB = await resValider(cB);
+  console.log('preuve reponse validerTour A : ' + (rA || '<absente>') + ' ; B : ' + (rB || '<absente>'));
+  const gagneA = /"ok":true/.test(rA || ''), gagneB = /"ok":true/.test(rB || '');
+  ok(gagneA !== gagneB, 'conflit : exactement un gagnant parmi les deux validations (preuves espion ci-dessus)');
+  ok(auteur === (gagneA ? uidA : uidB), 'conflit : l\'auteur conserve est l\'uid du client dont la validation a reellement gagne');
+
   /* ---- Ecoute live, calendrier ouvert chez A : B valide une autre case ---- */
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cA, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier A (case 2)');
@@ -299,6 +315,8 @@ async function diag() {
   ok(true, 'B : second tour valide');
   await attend(cA, `${NBHIST} === 2`, 'historique A = 2 tours (recu en direct)', 90);
   ok(true, 'A : le tour de B arrive en direct, calendrier reste ouvert, sans relance');
+  const auteur2 = (await cA.ev(`(window.__akApp.getState().tours[0].history[1]||{}).auteur || ''`));
+  ok(auteur2 === uidB, 'le second tour (valide par B seul) est signe exactement de l\'uid de B');
   await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B apres son second tour (flux termine)', 90);
   await shot('05-a-calendrier-direct.png', PKGA);
 
@@ -339,6 +357,11 @@ async function diag() {
   ok(true, 'A : troisieme tour valide apres exclusion de B');
   await sleep(15);
   ok((await cB.ev(NBHIST)) === 2, 'B : plus aucune reception apres exclusion (15 s d\'observation)');
+
+  const uidA2 = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
+  const uidB2 = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
+  console.log('preuve uid en fin de banc — A : ' + uidA2 + ' ; B : ' + uidB2);
+  ok(uidA2 === uidA && uidB2 === uidB, 'identites d\'installation stables pendant tout le banc (aucune reauthentification)');
 
   const crash = sh('adb logcat -d -b crash -s AndroidRuntime:E || true');
   ok(!/FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(crash), 'aucun plantage des deux processus de l\'appli');
