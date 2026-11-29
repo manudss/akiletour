@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akiletour? : qui fait quoi, chacun son tour</title>
+<meta name="description" content="Application Android hors ligne : une roue répartit corvées, places ou surprises entre plusieurs personnes, tour après tour, de façon équitable. Sans compte, sans publicité.">
+<style>
+:root{--teal:#00838f;--teal-fonce:#005f69;--creme:#fff3dc;--encre:#1f2a2c;--doux:#5b6b6e;--carte:#ffffff;--rayon:20px;--vert:#43a047;--rouge:#b71c1c}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--creme);color:var(--encre);line-height:1.6;overflow-x:hidden}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;font-weight:600;line-height:1.2}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+section{padding:64px 0}
+.hero{padding:80px 0 60px;background:linear-gradient(160deg,var(--teal) 0%,var(--teal-fonce) 62%,#00444b 100%);color:#f3fbfc;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.badge{display:inline-block;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);padding:5px 14px;border-radius:999px;font-size:.82rem;letter-spacing:.06em;text-transform:uppercase}
+.hero h1{font-size:clamp(2rem,5vw,3.1rem);margin:.5em 0 .35em}
+.lead{font-size:1.1rem;max-width:34em;color:#e1f3f5}
+.cta{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.cta a{text-decoration:none;font-weight:600;padding:13px 22px;border-radius:14px;transition:transform .2s ease}
+.cta a:hover{transform:translateY(-2px)}
+.cta .princ{background:#fff;color:var(--teal-fonce);box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.cta .sec{border:1.5px solid rgba(255,255,255,.6);color:#fff}
+.note-v{margin-top:16px;font-size:.88rem;color:#cfe9ec}
+.phone{border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.38);width:100%;max-width:300px;margin:0 auto;display:block}
+h2{font-size:clamp(1.5rem,3.5vw,2.1rem);color:var(--teal-fonce);margin-bottom:.3em}
+.sous{color:var(--doux);max-width:40em;margin-bottom:28px}
+.etapes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:e}
+.etape,.carte{background:var(--carte);border-radius:var(--rayon);padding:22px 20px;box-shadow:0 3px 14px rgba(30,30,20,.08)}
+.etape::before{counter-increment:e;content:counter(e);display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--teal);color:#fff;font-weight:700;margin-bottom:10px}
+h3{font-size:1.1rem;margin-bottom:.35em;color:var(--encre)}
+.cartes{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.galerie{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:start}
+.galerie figure img{width:100%;border-radius:18px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:block}
+.galerie figcaption{font-size:.9rem;color:var(--doux);margin-top:10px;text-align:center}
+.equite{background:#fff;border-left:6px solid var(--teal)}
+.equite .wrap{max-width:760px}
+.limites{background:#fff7e6;border:1px solid #f0d9a8;border-radius:var(--rayon);padding:20px 22px;max-width:760px}
+footer{background:#00343a;color:#cfe9ec;padding:36px 0;font-size:.92rem}
+footer a{color:#fff}
+footer p{overflow-wrap:anywhere}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.etapes{grid-template-columns:1fr 1fr}.cartes{grid-template-columns:1fr 1fr}.galerie{grid-template-columns:1fr 1fr}.phone{max-width:240px}}
+@media (max-width:520px){section{padding:44px 0}.hero{padding:56px 0 44px}.etapes,.cartes{grid-template-columns:1fr}.galerie{gap:12px}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <span class="badge">Application Android</span>
+      <h1>Akiletour?</h1>
+      <p class="lead">Qui fait quoi, chacun son tour. Une roue répartit les corvées, les places ou les surprises entre plusieurs personnes, de façon équitable. Sans compte, sans publicité, sans Internet.</p>
+      <div class="cta">
+        <a class="princ" href="https://github.com/manudss/akiletour/releases/latest">Télécharger l'APK</a>
+        <a class="sec" href="https://github.com/manudss/akiletour">Code source sur GitHub</a>
+      </div>
+      <p class="note-v">Version 1.0 · Android 7 ou plus · installation par fichier APK, pas encore sur le Play Store.</p>
+    </div>
+    <img class="phone" src="img/roue-resultat.png" alt="La roue attribue une option à chaque personne : Léa, Hugo, Inès et Paul">
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>Quatre gestes</h2>
+    <p class="sous">De la création de la roue à l'historique, tout se passe sur votre téléphone.</p>
+    <div class="etapes">
+      <div class="etape"><h3>Créez une roue</h3><p>Ajoutez les personnes et les options (corvées, places, surprises), choisissez un thème et le nombre de cases.</p></div>
+      <div class="etape"><h3>Ouvrez une case</h3><p>Chaque jour, la prochaine case s'ouvre. La roue tourne et attribue une option à chaque personne.</p></div>
+      <div class="etape"><h3>Validez le tour</h3><p>Le tour entre dans l'historique. Fermez sans valider pour le refaire.</p></div>
+      <div class="etape"><h3>Suivez les compteurs</h3><p>Pour chacun, ce qui a été fait, option par option, par rapport aux occasions réelles.</p></div>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <h2>L'appli en images</h2>
+    <p class="sous">Captures de l'application elle-même, avec des prénoms fictifs.</p>
+    <div class="galerie">
+      <figure><img src="img/accueil.png" alt="Accueil : deux roues, Corvées de la maison et Place devant" loading="lazy"><figcaption>Vos roues</figcaption></figure>
+      <figure><img src="img/calendrier.png" alt="Calendrier de cases : trois cases ouvertes, la quatrième est la suivante" loading="lazy"><figcaption>Le calendrier : une case à la fois</figcaption></figure>
+      <figure><img src="img/roue-resultat.png" alt="La roue et la liste des personnes avec leur option" loading="lazy"><figcaption>La roue, avec bouton Absent</figcaption></figure>
+      <figure><img src="img/historique.png" alt="Historique : tours validés et répartition des options par personne" loading="lazy"><figcaption>Historique et compteurs</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Ce que fait l'appli</h2>
+    <div class="cartes">
+      <div class="carte"><h3>Deux modes</h3><p>« Ordre précis » garde un ordre fixe qui tourne, avec un départ tiré au hasard. « Hasard équitable » change l'ordre à chaque cycle.</p></div>
+      <div class="carte"><h3>Absences</h3><p>Touchez « Absent » à côté d'un nom : la roue est relancée sans cette personne. Pas de rattrapage punitif ensuite.</p></div>
+      <div class="carte"><h3>Thèmes et pictogrammes</h3><p>Plusieurs thèmes (Avent, Maison propre, Cuisine, Jardin, Jeux et écrans…) et un pictogramme par option.</p></div>
+      <div class="carte"><h3>Exporter, importer</h3><p>Exportez vos roues en texte, en version complète ou en modèle sans historique avec prénoms remplacés. L'import n'efface jamais vos roues.</p></div>
+      <div class="carte"><h3>Hors ligne</h3><p>Tout est enregistré sur l'appareil. L'appli n'a pas l'autorisation d'accéder à Internet.</p></div>
+      <div class="carte"><h3>Sans compte</h3><p>Pas de compte, pas de publicité, pas de mesure d'audience, aucune autorisation demandée.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="equite">
+  <div class="wrap">
+    <h2>Une équité honnête</h2>
+    <p>Les parts de la roue sont égales pour chaque option. L'appli compte, pour chaque personne et chaque option, ce qui a été attribué par rapport aux occasions réelles, c'est-à-dire les tours où la personne était présente.</p>
+    <p style="margin-top:.8em">L'historique garde les attributions validées dans l'appli. Il ne prouve pas que la tâche a été faite.</p>
+    <div class="limites" style="margin-top:20px"><strong>Limite connue.</strong> Sur peu de tours, un écart reste possible. Il se réduit avec les cycles.</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Akiletour?</strong> · <a href="https://github.com/manudss/akiletour/releases/latest">Dernière version</a> · <a href="https://github.com/manudss/akiletour">Code source</a> · <a href="confidentialite.html">Politique de confidentialité</a></p>
+    <p style="margin-top:8px">Les APK et le fichier AAB sont signés avec la même clé à chaque version. Empreinte SHA-256 du certificat : 70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56</p>
+  </div>
+</footer>
+</body>
+</html>
