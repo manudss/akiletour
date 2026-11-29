@@ -15,9 +15,44 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  # Liste, dans l'ordre, chaque commit de main fusionné depuis la dernière release : une release PAR fusion,
+  # même si GitHub a regroupé ou remplacé des passages en attente. Rattrapage idempotent : un commit déjà publié n'est jamais refait.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      shas: ${{ steps.p.outputs.shas }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}" != "true" ]; then
+            echo "shas=[\"$GITHUB_SHA\"]" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # dernière release v1.0.N (brouillons compris) : son commit est la borne
+          last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[]|select(.tag_name|test("^v1\\.0\\.[0-9]+$"))|"\(.tag_name|ltrimstr("v1.0.")|tonumber) \(.target_commitish)"' | sort -n | tail -1 | cut -d' ' -f2)
+          if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null && git merge-base --is-ancestor "$last" "$GITHUB_SHA"; then
+            list=$(git rev-list --first-parent --reverse "$last..$GITHUB_SHA" | tail -n 20)
+          else
+            list="$GITHUB_SHA"
+          fi
+          shas=$(printf '%s\n' $list | jq -R . | jq -sc .)
+          echo "commits à traiter: $shas"
+          echo "shas=$shas" >> "$GITHUB_OUTPUT"
   release:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(needs.plan.outputs.shas) }}
     permissions:
       contents: write
       pull-requests: read
@@ -28,7 +63,7 @@ jobs:
       MODE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'publication' || 'repetition' }}
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: false }
+        with: { ref: '${{ matrix.sha }}', persist-credentials: false }
       - name: L'appli est-elle présente ?
         id: app
         run: |
@@ -41,7 +76,7 @@ jobs:
         with:
           script: |
             if (process.env.MODE !== 'publication') { core.setOutput('allowed', 'true'); core.setOutput('pr', ''); return; }
-            const sha = context.sha;
+            const sha = '${{ matrix.sha }}';
             const prs = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {...context.repo, commit_sha: sha});
             const pr = prs.find(p => p.merged_at && p.base.ref === 'main');
             if (!pr) { core.setOutput('allowed', 'false'); core.notice('Pas de PR fusionnée pour ce commit de main: aucune release.'); return; }
@@ -74,7 +109,9 @@ jobs:
         with:
           script: |
             const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
-            const used = releases.map(r => /^v1\.0\.(\d+)$/.exec(r.tag_name)).filter(Boolean).map(m => +m[1]);
+            // Les tags comptent aussi : une release supprimée mais dont le tag reste ne libère pas son numéro.
+            const refs = await github.paginate(github.rest.git.listMatchingRefs, {...context.repo, ref: 'tags/v1.0.', per_page: 100});
+            const used = [...releases.map(r => r.tag_name), ...refs.map(r => r.ref.replace('refs/tags/', ''))].map(t => /^v1\.0\.(\d+)$/.exec(t)).filter(Boolean).map(m => +m[1]);
             const n = (used.length ? Math.max(...used) : 0) + 1;
             // versionCode au-dessus des préversions -test (jusqu'à 100010) : la 1re stable s'installe par-dessus.
             core.setOutput('tag', `v1.0.${n}`); core.setOutput('version', `1.0.${n}`); core.setOutput('code', String(200000 + n));
@@ -157,7 +194,7 @@ jobs:
             const fs = require('fs');
             const notes = fs.readFileSync(process.env.RUNNER_TEMP + '/pr-notes.txt', 'utf8');
             const body = `Akiletour? ${process.env.APP_VERSION}\n\nInstaller: télécharger akiletour.apk (mise à jour par-dessus la version précédente). Pour Google Play: le fichier .aab (validé par bundletool, pas encore par la Console Play).\nContrôles verts sur la PR avant fusion (logique, interface, émulateur Android 14). Pas de test sur un vrai téléphone.\n\nChangements (PR fusionnée):\n${notes}`;
-            const draft = await github.rest.repos.createRelease({...context.repo, tag_name: process.env.RELEASE_TAG, target_commitish: context.sha, name: `Akiletour? ${process.env.APP_VERSION}`, body, draft: true, prerelease: false});
+            const draft = await github.rest.repos.createRelease({...context.repo, tag_name: process.env.RELEASE_TAG, target_commitish: '${{ matrix.sha }}', name: `Akiletour? ${process.env.APP_VERSION}`, body, draft: true, prerelease: false});
             try {
               for (const name of fs.readdirSync('release').sort()) {
                 await github.rest.repos.uploadReleaseAsset({...context.repo, release_id: draft.data.id, name, data: fs.readFileSync(`release/${name}`)});
