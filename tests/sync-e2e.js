@@ -106,10 +106,16 @@ const instrumenter = c => c.evDouce(`(function(){
   return true; })()`, 8);
 
 /* Reconnecte le pilotage d'une appli si son WebView a ete gelee ou tuee en arriere-plan. */
+/* Toute relance effective est comptee : si elle survient dans une fenetre de preuve
+   (partage/live, concurrence, revocation), la phase est marquee NON PROUVEE au titre
+   de la continuite — jamais verte par grace d'une relance (consigne du parent). */
+let relances = 0;
 async function vivant(cli, pkg, port) {
   if (cli) { const v = await cli.evDouce('1+1', 6); if (v === 2) return cli; console.log('note: ' + pkg + ' ne repondait plus, reconnexion du pilotage'); }
   try { cli && cli.close(); } catch (e) { }
   avantPlan(pkg); await sleep(3);
+  relances++;
+  console.log('note: RELANCE de ' + pkg + ' — les fenetres de preuve ouvertes seront marquee(es) non prouvee(s)');
   return cdpPour(pkg, port, false);
 }
 /* Capture d'ecran reelle du premier plan (artefact e2e-out). */
@@ -243,6 +249,7 @@ async function diag() {
   await aller(cB, 'home');
 
   /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
+  const relF1 = relances;
   cA = await vivant(cA, PKGA, 9222);
   await instrumenter(cA);
   await aller(cA, 'home');
@@ -268,8 +275,10 @@ async function diag() {
   await attend(cB, `${corps}.includes('Taches')`, 'accueil de B repeint en direct', 30);
   ok(true, 'B : l\'ecran ouvert reflete la roue nouvelle (rendu en direct)');
   await shot('04-b-accueil-roue.png', PKGB);
+  ok(relances === relF1, 'continuite de la phase de partage : aucune relance dans la fenetre (sinon reception en direct non prouvee)');
 
   /* ---- Conflit : A et B ouvrent la MEME case et valident en meme temps ---- */
+  const relF2 = relances;
   cA = await vivant(cA, PKGA, 9222);
   await instrumenter(cA);
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
@@ -337,12 +346,14 @@ async function diag() {
   ok(true, 'B : second tour valide');
   await attend(cA, `${NBHIST} === 2`, 'historique A = 2 tours (recu en direct)', 90);
   ok(true, 'A : le tour de B arrive en direct, calendrier reste ouvert, sans relance');
+  ok(relances === relF2, 'continuite de la phase de concurrence : aucune relance dans la fenetre (sinon receptions en direct non prouvees)');
   const auteur2 = (await cA.ev(`(window.__akApp.getState().tours[0].history[1]||{}).auteur || ''`));
   ok(auteur2 === uidB, 'le second tour (valide par B seul) est signe exactement de l\'uid de B');
   await attend(cB, `!!document.querySelector('.case[data-i="2"]')`, 'calendrier B apres son second tour (flux termine)', 90);
   await shot('05-a-calendrier-direct.png', PKGA);
 
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */
+  const relF3 = relances;
   cA = await vivant(cA, PKGA, 9222);
   await instrumenter(cA);
   await aller(cA, 'home');
@@ -379,6 +390,7 @@ async function diag() {
   ok(true, 'A : troisieme tour valide apres exclusion de B');
   await sleep(15);
   ok((await cB.ev(NBHIST)) === 2, 'B : plus aucune reception apres exclusion (15 s d\'observation)');
+  ok(relances === relF3, 'continuite de la phase de revocation : aucune relance dans la fenetre (sinon phase non prouvee au titre de la continuite)');
 
   const uidA2 = await cA.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
   const uidB2 = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
