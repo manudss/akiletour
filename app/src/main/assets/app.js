@@ -142,7 +142,7 @@
     }).join('') + '</div>';
     var locked = nOpen(t) > 0;
     h += '<div class="sec-t">Calendrier</div><div class="row"><select id="f-cal" aria-label="Type de calendrier"' + (locked ? ' disabled' : '') + '><option value="n"' + (!isDates(t) ? ' selected' : '') + '>Nombre de tours</option><option value="d"' + (isDates(t) ? ' selected' : '') + '>Dates (un calendrier sans fin)</option></select></div>';
-    if (locked) h += '<p class="note">Le type de calendrier se change tant qu\'aucune case n\'est ouverte.</p>';
+    if (locked) h += '<p class="note">Le type de calendrier est verrouillé : des cases sont déjà ouvertes et l\'historique en dépend. Il se change seulement tant qu\'aucune case n\'est ouverte.</p>';
     if (isDates(t)) h += '<div class="sec-t">Premier jour</div><div class="row"><input type="date" id="f-start" value="' + calStart(t) + '" aria-label="Premier jour"' + (locked ? ' disabled' : '') + '></div><p class="note">Une case par jour, sans fin. Seule la case du jour s\'ouvre. Un jour non ouvert reste fermé, sans bloquer les suivants.</p>';
     else h += '<div class="sec-t">Nombre de cases du calendrier</div><div class="row stepper"><button class="sec" id="f-cm" aria-label="Une case de moins">−</button><input type="number" id="f-cases" min="1" max="100" inputmode="numeric" value="' + t.cases + '" aria-label="Nombre de cases"><button class="sec" id="f-cp" aria-label="Une case de plus">+</button></div>';
     h += '<div class="sec-t">Mode</div><div class="row"><select id="f-mode" aria-label="Mode"><option value="ordre"' + (t.mode === 'ordre' ? ' selected' : '') + '>Ordre précis (départ au hasard)</option><option value="hasard"' + (t.mode === 'hasard' ? ' selected' : '') + '>Hasard équitable (nouvel ordre à chaque cycle)</option></select></div>';
@@ -192,14 +192,16 @@
     var h = '<div class="top" style="background:' + th[1] + '"><button data-act="back" aria-label="Retour">‹</button><h1>' + esc(t.name) + '</h1><button data-act="edit">Réglages</button></div>';
     var openToday = !!t.opened[todayIdx];
     h += '<p class="note">' + (todayIdx < 0 ? 'Le calendrier commence le ' + new Date(st + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '.' : openToday ? 'La case du jour est ouverte. Revenez demain.' : 'Ouvrez la case du jour. Un jour non ouvert reste fermé et ne bloque pas les suivants.') + '</p>';
+    var ty = +today.slice(0, 4), tm = +today.slice(5, 7) - 1;
+    if (v.y !== ty || v.m !== tm) h += '<button class="sec fab" data-act="mtoday" style="margin:0 16px 6px">Revenir à aujourd\'hui</button>';
     h += '<div class="calnav"><button class="sec" data-act="mprev" aria-label="Mois précédent">‹</button><b id="monthname">' + new Date(Date.UTC(v.y, v.m, 1, 12)).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }) + '</b><button class="sec" data-act="mnext" aria-label="Mois suivant">›</button></div>';
     h += '<div class="grid dgrid">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<span class="dow">' + d + '</span>'; }).join('');
     L.monthGrid(v.y, v.m).forEach(function (day) {
       if (!day) { h += '<span></span>'; return; }
       var i = L.dayIndex(st, day), dn = +day.slice(8), open = i >= 0 && !!t.opened[i], isToday = day === today, canOpen = isToday && i >= 0 && !open;
       var state = open ? ', ouverte' : canOpen ? ', à ouvrir' : i < 0 ? ', avant le début' : day < today ? ', non ouverte, reste fermée' : ', verrouillée';
-      h += '<button class="case' + (open ? ' open' : '') + (canOpen ? ' next' : '') + (!open && !canOpen ? ' locked' : '') + (day < today && !open ? ' missed' : '') + '" style="background:' + th[1] + '" data-act="dcase" data-d="' + day + '" ' + (!open && !canOpen ? 'aria-disabled="true"' : '') +
-        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="in">' + (open ? '✓' : '') + '</span><span class="door">' + dn + '</span></button>';
+      h += '<button class="case dc' + (open ? ' open' : '') + (canOpen ? ' next' : '') + (day > today ? ' locked' : '') + ((day < today || i < 0) && !open ? ' missed' : '') + '" style="background:' + th[1] + '" data-act="dcase" data-d="' + day + '" ' + (!open && !canOpen ? 'aria-disabled="true"' : '') +
+        ' aria-label="' + dn + ' ' + new Date(day + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long' }) + state + '"><span class="dn">' + dn + '</span>' + (open ? '<span class="ck">✓</span>' : '') + '</button>';
     });
     h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
     $app.innerHTML = h;
@@ -412,7 +414,7 @@
       });
       return '<li><span class="who"><b>' + caseLabel(t, r.n) + '</b> · ' + new Date(r.ts).toLocaleDateString('fr-FR') + '<small>' + parts.join(' · ') + '</small></span></li>';
     }).join('') + '</ul>';
-    if (n && t.history[n - 1].n === Math.max.apply(null, Object.keys(t.opened).map(Number))) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
+    if (n && t.history[n - 1].n === Math.max.apply(null, Object.keys(t.opened).map(Number)) && (!isDates(t) || L.dayIndex(calStart(t), L.ymd(now())) === t.history[n - 1].n)) h += '<button class="fab sec" data-act="undo">Annuler le dernier tour</button>';
     $app.innerHTML = h;
   }
 
@@ -531,6 +533,7 @@
     }
     else if (a === 'deltour') confirmBox('Supprimer cette roue et son historique ?', 'Supprimer', function () { state.tours = state.tours.filter(function (x) { return x.id !== t.id; }); save(); go('home'); });
     else if (a === 'mprev' || a === 'mnext') { var mm = view.m.m + (a === 'mnext' ? 1 : -1); view.m = { y: view.m.y + Math.floor(mm / 12), m: ((mm % 12) + 12) % 12 }; renderCal(); }
+    else if (a === 'mtoday') { view.m = null; renderCal(); }
     else if (a === 'dcase') {
       var day = el.getAttribute('data-d'), di = L.dayIndex(calStart(t), day), td = L.ymd(now());
       if (di >= 0 && t.opened[di]) { view = { name: 'wheel', id: t.id, n: di }; render(); }

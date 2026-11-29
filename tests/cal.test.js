@@ -25,7 +25,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   const st = async () => p.$$eval('.dgrid .case', cs => cs.map(c => c.className + '|' + c.getAttribute('aria-label')));
   let cs = await st();
   assert.strictEqual(cs.filter(c => c.includes('next')).length, 1, 'une seule case ouvrable');
-  assert.ok(cs.some(c => c.startsWith('case next') && c.includes('10 novembre, à ouvrir')));
+  assert.ok(cs.some(c => c.startsWith('case dc next') && c.includes('10 novembre, à ouvrir')));
   // un jour futur reste verrouillé
   await p.click('.dgrid .case[data-d="2026-11-12"]'); await wait(100);
   assert.ok(!(await p.$('#wheelbox, #bigcase')), 'jour futur non ouvrable');
@@ -45,7 +45,7 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   cs = await p.$$eval('.dgrid .case', cs => cs.map(c => c.getAttribute('data-d') + '|' + c.className));
   const g = d => cs.find(c => c.startsWith(d)) || '';
   assert.ok(g('2026-11-10').includes('open'), 'jour 1 ouvert');
-  assert.ok(g('2026-11-11').includes('missed') && g('2026-11-11').includes('locked'), 'jour 11 ignoré reste fermé');
+  assert.ok(g('2026-11-11').includes('missed') && !g('2026-11-11').includes('open'), 'jour 11 ignoré reste fermé');
   assert.ok(g('2026-11-12').includes('missed'), 'jour 12 ignoré reste fermé');
   assert.ok(g('2026-11-13').includes('next'), 'jour 13 ouvrable');
   await p.click('.dgrid .case[data-d="2026-11-11"]'); await wait(100);
@@ -61,10 +61,15 @@ require('fs').mkdirSync(SHOT, { recursive: true });
   for (let i = 0; i < 14; i++) await click('[data-act=mnext]');
   assert.ok((await p.$eval('#monthname', e => e.textContent)).toLowerCase().includes('janvier 2028'));
   await p.screenshot({ path: SHOT + '/cal-4-mois-futur.png' });
-  for (let i = 0; i < 14; i++) await click('[data-act=mprev]');
+  await click('[data-act=mtoday]'); assert.ok((await p.$eval('#monthname', e => e.textContent)).toLowerCase().includes('novembre 2026'), 'retour au mois actuel'); assert.ok(!(await p.$('[data-act=mtoday]')));
   // réglages : le type est verrouillé avec des cases ouvertes
   await click('[data-act=edit]');
   assert.ok(await p.$eval('#f-cal', e => e.disabled));
+  // annuler le dernier tour : pas proposé si le jour n'est plus aujourd'hui
+  await click('[data-act=cal]'); await click('[data-act=hist]'); await wait(200);
+  assert.ok(await p.$('[data-act=undo]'), 'annuler possible le jour même');
+  await p.evaluate(() => { window.__fakeNow = new Date('2026-11-14T10:00:00').getTime(); }); await click('[data-act=cal]'); await click('[data-act=hist]'); await wait(200);
+  assert.ok(!(await p.$('[data-act=undo]')), 'annuler interdit pour un jour passé');
   // l'historique affiche des dates
   await click('[data-act=cal]'); await click('[data-act=hist]'); await wait(200);
   const txt = await p.evaluate(() => document.body.innerText);
