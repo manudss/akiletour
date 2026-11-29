@@ -18,6 +18,13 @@ async function cdp() {
     sock = sh("adb shell cat /proc/net/unix | grep '" + (i < 15 ? 'webview_devtools_remote_' + apid + '$' : 'webview_devtools_remote_') + "' | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
   }
+  if (sock === '') {
+    /* Diagnostic honnête avant d'échouer : l'appli tourne-t-elle ? a-t-elle planté ? rendu émulateur ? */
+    try { fs.writeFileSync('e2e-out/maj-pidof.txt', sh('adb shell pidof app.akiletour || true') + '\n-- ps --\n' + sh('adb shell ps -A | grep -i akiletour || true')); } catch (x) { }
+    try { fs.writeFileSync('e2e-out/maj-crash.txt', sh('adb logcat -d -b crash -t 200 || true')); } catch (x) { }
+    try { fs.writeFileSync('e2e-out/maj-logcat.txt', sh('adb logcat -d -t 400 || true')); } catch (x) { }
+    try { fs.writeFileSync('e2e-out/maj-echec.png', execSync('adb exec-out screencap -p', { maxBuffer: 64 * 1024 * 1024 })); } catch (x) { }
+  }
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;

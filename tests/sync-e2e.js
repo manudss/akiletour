@@ -64,6 +64,9 @@ async function cdpPour(pkg, port) {
 const J = s => JSON.stringify(s);
 const clicSel = sel => `(function(){var e=document.querySelector(${J(sel)});if(!e)return 'absent:'+${J(sel)};e.click();return true})()`;
 const clicTxt = txt => `(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.textContent.trim().indexOf(${J(txt)})===0 && x.offsetParent})[0];if(!b)return 'absent:'+${J(txt)};b.click();return true})()`;
+/* Variante limitee au dialogue (#dlg vient APRES #app dans le DOM : un clicTxt global sur un
+   libelle comme « Rejoindre » taperait le bouton « Rejoindre un groupe » de l'ecran). */
+const clicDlg = txt => `(function(){var b=[].slice.call(document.querySelectorAll('#dlg button')).filter(function(x){return x.textContent.trim().indexOf(${J(txt)})===0 && x.offsetParent})[0];if(!b)return 'absent:'+${J(txt)};b.click();return true})()`;
 const champ = (sel, val) => `(function(){var e=document.querySelector(${J(sel)});if(!e)return 'absent:'+${J(sel)};e.value=${J(val)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`;
 const valChamp = sel => `(function(){var e=document.querySelector(${J(sel)});return e?e.value:'absent:'+${J(sel)}})()`;
 const corps = `document.body.innerText`;
@@ -155,7 +158,7 @@ async function diag() {
   ok((await cA.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true
     && (await cA.ev(champ('#sy-nomg', 'Famille'))) === true
     && (await cA.ev(champ('#sy-nomm', 'Admin'))) === true, 'A : configuration emulateur collee (demo-akiletour -> emulateur local)');
-  await clic(cA, clicTxt('Continuer'), 'Continuer');
+  await clic(cA, clicDlg('Continuer'), 'Continuer');
   await attend(cA, `!!document.querySelector('#sy-rules')`, 'dialogue des regles');
   const reglesGen = await cA.ev(valChamp('#sy-rules'));
   ok(typeof reglesGen === 'string' && reglesGen.indexOf('rules_version') === 0, 'A : regles generees par le guide');
@@ -164,7 +167,7 @@ async function diag() {
   fs.writeFileSync(REGLES, reglesGen);
   console.log('ok: regles generees injectees dans l\'emulateur (rechargement a chaud)');
   await sleep(6);
-  await clic(cA, clicTxt('Règles publiées'), 'tester et creer');
+  await clic(cA, clicDlg('Règles publiées'), 'tester et creer');
   await attend(cA, `(window.AkSync && AkSync.actif())`, 'groupe cree et synchro active', 60);
   ok(true, 'A : groupe « Famille » cree, synchro active (auth anonyme + ecritures reussies)');
   await shot('01-groupe-cree.png', PKGA);
@@ -183,7 +186,7 @@ async function diag() {
   await clic(cB, clicSel('[data-act="syrejoindre"]'), 'Rejoindre un groupe');
   await attend(cB, `!!document.querySelector('#sy-inv')`, 'dialogue rejoindre');
   ok((await cB.ev(champ('#sy-inv', invitation))) === true && (await cB.ev(champ('#sy-nomm', 'Bob'))) === true, 'B : invitation et prenom saisis');
-  await clic(cB, clicTxt('Rejoindre'), 'Rejoindre');
+  await clic(cB, clicDlg('Rejoindre'), 'Rejoindre');
   await attend(cB, `(window.AkSync && AkSync.actif())`, 'B membre du groupe', 60);
   ok(true, 'B : inscription acceptee (invitation consommee cote serveur)');
   await aller(cB, 'home');
