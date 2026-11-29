@@ -19,7 +19,9 @@ const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResume
 
 const noCrash = (label, cmd) => {
   const log = sh(cmd || 'adb logcat -d -b crash -s AndroidRuntime:E || true');
-  const bad = /FATAL EXCEPTION/.test(log);
+  // Seul un plantage du processus de l'appli compte. Un plantage d'UiAutomation (outil de test de l'émulateur, sans "Process: app.akiletour") est signalé mais n'est pas un défaut de l'appli.
+  const bad = /FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(log);
+  if (!bad && /FATAL EXCEPTION/.test(log)) note('plantage hors appli ignoré (UiAutomation ou autre processus de test) : ' + label);
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
