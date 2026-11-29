@@ -25,6 +25,13 @@ const noCrash = (label, cmd) => {
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
+// Diagnostic complet quand le test cale : journal filtré (appli, ActivityManager, plantages, WebView), processus, écran au premier plan, capture.
+function diag(label) {
+  const w = (f, c) => { try { fs.writeFileSync('e2e-out/' + f, sh(c)); } catch (x) { } };
+  w('diag-' + label + '-logcat-appli.txt', "adb logcat -d -b all | grep -a -E 'akiletour|ActivityManager|AndroidRuntime|am_(crash|anr|proc|kill|low)|chromium|WebView|ANR|lowmemory|Force finishing|Process .* has died' | tail -400 || true");
+  w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
+  try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
+}
 async function cdp(soft) {
   let pid = '';
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
@@ -50,7 +57,7 @@ async function cdp(soft) {
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
-    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => { try { fs.writeFileSync('e2e-out/logcat-timeout-devtools.txt', sh('adb logcat -d -t 400 || true')); sh('adb exec-out screencap -p > e2e-out/ecran-timeout-devtools.png || true'); } catch (x) { } arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)) }, 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
+    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => { diag('devtools-sans-reponse'); arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)) }, 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
     close: () => ws.close()
   };
 }
