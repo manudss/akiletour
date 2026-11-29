@@ -75,7 +75,7 @@ async function clic(c, expr, nom) {
   if (r !== true) arret('element introuvable : ' + nom + ' (' + r + ')');
   console.log('ok: clic « ' + nom + ' »');
 }
-const avantPlan = pkg => { sh('adb shell am start -n ' + pkg + '/.MainActivity >/dev/null'); };
+const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'); };
 /* Capture d'ecran reelle du premier plan (artefact e2e-out). */
 const shb = c => execSync(c, { maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000, shell: '/bin/bash' });
 async function shot(nom, pkg) {
