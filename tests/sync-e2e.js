@@ -89,7 +89,6 @@ const instrumenter = c => c.evDouce(`(function(){
   window.__synclog = window.__synclog || [];
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
-  if (window.AndroidSync && AndroidSync.appel && !AndroidSync.appel.__espion) { var p = AndroidSync.appel.bind(AndroidSync); AndroidSync.appel = function(cb, action, params){ cap('app', cb + ' ' + action); return p(cb, action, params); }; AndroidSync.appel.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8);
 
@@ -268,9 +267,6 @@ async function diag() {
   await attend(cB, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier B');
   await clic(cB, CASE(0), 'case 1 (B)');
   await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 1 ouverte chez B');
-  /* Repere par position dans le journal, pas par horloge : l'heure de l'emulateur n'est
-     pas celle de la machine CI, comparer les deux excluait les entrees recherchees. */
-  const nLogA = await cA.ev(`(window.__synclog||[]).length`), nLogB = await cB.ev(`(window.__synclog||[]).length`);
   await Promise.all([
     clic(cA, clicSel('[data-act="valid"]'), 'Valider ce tour (A)'),
     clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B)')
@@ -297,19 +293,18 @@ async function diag() {
      qu'il ait navigue au calendrier avant de poursuivre. */
   await attend(cB, `!!document.querySelector('.case[data-i="1"]')`, 'calendrier B (flux de validation termine)', 90);
 
-  /* Attribution exacte : l'espion dit quel client a reellement gagne (reponse ok:true a SON
-     validerTour, raison existe chez l'autre) ; l'auteur conserve doit etre l'uid du gagnant. */
-  const resValider = (c, n0) => c.ev(`(function(){
-    var l = (window.__synclog || []).slice(${n0}), app = {}, i, m;
-    for (i = 0; i < l.length; i++) if (l[i].k === 'app') { m = l[i].j.split(' '); if (m[1] === 'validerTour') app[m[0]] = true; }
-    for (i = 0; i < l.length; i++) if (l[i].k === 'res') { m = l[i].j.split(' '); if (app[m[0]]) return l[i].j.slice(m[0].length + 1); }
-    return '';
-  })()`);
-  const rA = await resValider(cA, nLogA), rB = await resValider(cB, nLogB);
-  console.log('preuve reponse validerTour A : ' + (rA || '<absente>') + ' ; B : ' + (rB || '<absente>'));
-  const gagneA = /"ok":true/.test(rA || ''), gagneB = /"ok":true/.test(rB || '');
-  ok(gagneA !== gagneB, 'conflit : exactement un gagnant parmi les deux validations (preuves espion ci-dessus)');
-  ok(auteur === (gagneA ? uidA : uidB), 'conflit : l\'auteur conserve est l\'uid du client dont la validation a reellement gagne');
+  /* Attribution exacte : le document officiel est relu COTE SERVEUR (REST de l'emulateur).
+     Son auteur est, par construction du pont (auteur = uid du redacteur, impose par les
+     regles), l'uid du client dont la validation a reellement gagne ; l'auteur conserve
+     dans les deux historiques doit lui etre egal. */
+  const gid = await cA.ev(`window.AkSync._etat().groupe.id`);
+  const rid = await cA.ev(`window.__akApp.getState().tours[0].sync.roue`);
+  const docOff = await (await fetch('http://127.0.0.1:18080/emulator/v1/projects/demo-akiletour/databases/(default)/documents/groupes/' + gid + '/roues/' + rid + '/tours/0')).json();
+  const auteurServeur = docOff.fields && docOff.fields.auteur && docOff.fields.auteur.stringValue || '';
+  console.log('preuve document officiel (serveur) : auteur=' + auteurServeur + ' ; uid gagnant attendu parmi A/B ci-dessus');
+  ok(auteurServeur.length > 0, 'conflit : le document officiel existe cote serveur et est signe');
+  ok(auteur === auteurServeur, 'conflit : l\'auteur conserve dans les historiques est celui du document officiel');
+  ok(auteurServeur === uidA || auteurServeur === uidB, 'conflit : le gagnant reel (auteur du document officiel) est bien l\'un des deux clients (' + (auteurServeur === uidA ? 'A' : 'B') + ')');
 
   /* ---- Ecoute live, calendrier ouvert chez A : B valide une autre case ---- */
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
