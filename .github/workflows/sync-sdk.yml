@@ -21,7 +21,6 @@ jobs:
           RUNNER_TRACKING_ID="" setsid nohup ./node_modules/.bin/firebase emulators:start --only auth,firestore --project demo-akiletour --config firebase.ci.json > ../firebase-emu.log 2>&1 &
           for i in $(seq 1 60); do grep -q "All emulators ready" ../firebase-emu.log && break; sleep 2; done
           grep -q "All emulators ready" ../firebase-emu.log
-          curl -sf -X POST "http://127.0.0.1:18080/v1/projects/demo-akiletour/databases/(default)/documents:commit" -H 'authorization: Bearer owner' -H 'content-type: application/json' -d '{"writes":[{"update":{"name":"projects/demo-akiletour/databases/(default)/documents/amorces/g1","fields":{"code":{"stringValue":"AMORCE1"}}}}]}'
       - name: Construire l'APK avec le SDK Firebase (Gradle)
         working-directory: proto-sync/android-sdk
         run: gradle --no-daemon assembleDebug && ls -l app/build/outputs/apk/debug/app-debug.apk

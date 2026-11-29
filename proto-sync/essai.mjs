@@ -25,20 +25,24 @@ const code = (r) => r.j?.error?.status || r.j?.error?.code || '';
 const A = await anon(), B = await anon(), C = await anon(), D = await anon();
 const future = new Date(Date.now() + 3 * 86400e3), past = new Date(Date.now() - 86400e3);
 
-// 1. Amorçage
-let r = await commit(A.tok, [set('groupes/g1', { nom: 'Famille', organisateur: A.uid, code: 'AMORCE1' }, { exists: false }), set(`groupes/g1/membres/${A.uid}`, { nom: 'Anne', role: 'organisateur', code: '-' }, { exists: false })]);
-t('amorçage : refusé sans document d\'amorce', r.s !== 200, r.s);
-r = await commit('owner', [set('amorces/g1', { code: 'AMORCE1' })]);
-t('amorce créée à la main (console, simulée par le rôle propriétaire)', r.s === 200, JSON.stringify(r.j).slice(0, 200));
-r = await commit(B.tok, [set('groupes/g1', { nom: 'Pirate', organisateur: B.uid, code: 'MAUVAIS' }, { exists: false }), set(`groupes/g1/membres/${B.uid}`, { nom: 'Pirate', role: 'organisateur', code: '-' }, { exists: false })]);
+// 1. Amorçage (code d'installation dans les règles, document amorce écrit par le client mais illisible)
+const SECRET = 'REMPLACER_PAR_LE_CODE_D_INSTALLATION';
+const boot = (u, nom, code, g = 'g1') => commit(u.tok, [set('installation/amorce', { code }, { exists: false }), set(`groupes/${g}`, { nom, organisateur: u.uid }, { exists: false }), set(`groupes/${g}/membres/${u.uid}`, { nom, role: 'organisateur', code: '-' }, { exists: false })]);
+let r = await boot(B, 'Pirate', 'MAUVAIS');
 t('amorçage : refusé avec un mauvais code', r.s !== 200);
-r = await commit(A.tok, [set('groupes/g1', { nom: 'Famille', organisateur: A.uid, code: 'AMORCE1' }, { exists: false }), set(`groupes/g1/membres/${A.uid}`, { nom: 'Anne', role: 'organisateur', code: '-' }, { exists: false })]);
+r = await commit(B.tok, [set('groupes/g1', { nom: 'Pirate', organisateur: B.uid }, { exists: false }), set(`groupes/g1/membres/${B.uid}`, { nom: 'Pirate', role: 'organisateur', code: '-' }, { exists: false })]);
+t('amorçage : refusé sans document d\'installation', r.s !== 200);
+r = await boot(A, 'Famille', SECRET);
 t('amorçage : groupe et organisateur créés avec le bon code', r.s === 200, JSON.stringify(r.j).slice(0, 300));
-r = await commit(B.tok, [set('groupes/g1', { nom: 'Pirate', organisateur: B.uid, code: 'AMORCE1' }, { exists: false }), set(`groupes/g1/membres/${B.uid}`, { nom: 'Pirate', role: 'organisateur', code: '-' }, { exists: false })]);
-t('amorçage : second groupe avec la même amorce refusé', r.s !== 200);
+r = await boot(B, 'Pirate', SECRET, 'g2');
+t('amorçage : second groupe avec le même code refusé (code à usage unique)', r.s !== 200);
+r = await get(A.tok, 'installation/amorce');
+t('le code d\'installation n\'est lisible par aucun client (pas même l\'organisateur)', r.s === 403);
+r = await get(A.tok, 'groupes/g1');
+t('le document du groupe ne contient pas le code', r.s === 200 && !JSON.stringify(r.j).includes('REMPLACER'));
 
 // 2. Invitations
-r = await commit(A.tok, [set('groupes/g1/invitations/INV1', { utilise: false, expire: future }), set('groupes/g1/invitations/INV2', { utilise: false, expire: past }), set('groupes/g1/invitations/INV3', { utilise: false, expire: future })]);
+r = await commit(A.tok, [set('groupes/g1/invitations/INV1', { utilise: false, expire: future, par: A.uid }), set('groupes/g1/invitations/INV2', { utilise: false, expire: past, par: A.uid }), set('groupes/g1/invitations/INV3', { utilise: false, expire: future, par: A.uid })]);
 t('l\'organisateur crée 3 invitations (une expirée)', r.s === 200, JSON.stringify(r.j).slice(0, 200));
 r = await commit(B.tok, [set('groupes/g1/invitations/INV9', { utilise: false, expire: future })]);
 t('un non-membre ne peut pas créer d\'invitation', r.s !== 200);
@@ -58,23 +62,45 @@ t('s\'inscrire directement comme organisateur : refusé', r.s !== 200);
 r = await join(D, 'INV3', 'Dan');
 t('invitation valide : inscription acceptée', r.s === 200, JSON.stringify(r.j).slice(0, 200));
 
-// 3. Droits par roue
-r = await commit(A.tok, [set('groupes/g1/roues/r1', { nom: 'Vaisselle' }), set('groupes/g1/roues/r2', { nom: 'Courses' })]);
-t('organisateur crée 2 roues', r.s === 200);
-r = await get(gagnant.tok, 'groupes/g1/roues/r1');
-t('membre sans accès : lecture de la roue refusée', r.s === 403, r.s);
+// 3. Roues créées et partagées entre membres, sans l'organisateur
+const roue = (u, id, extra = []) => commit(u.tok, [set(`groupes/g1/roues/${id}`, { nom: 'Roue ' + id, proprietaire: u.uid }, { exists: false }), set(`groupes/g1/roues/${id}/acces/${u.uid}`, { ok: true }, { exists: false }), ...extra]);
+r = await roue(perdant, 'rX');
+t('un non-membre ne peut pas créer de roue', r.s !== 200);
+r = await roue(gagnant, 'r1');
+t('un membre (non organisateur) crée une roue dont il est propriétaire', r.s === 200, JSON.stringify(r.j).slice(0, 200));
+r = await commit(gagnant.tok, [set('groupes/g1/roues/r9', { nom: 'sans accès propre', proprietaire: gagnant.uid }, { exists: false })]);
+t('création d\'une roue sans son propre accès dans la même écriture : refusée', r.s !== 200);
+r = await commit(D.tok, [set('groupes/g1/roues/r8', { nom: 'faux proprio', proprietaire: gagnant.uid }, { exists: false }), set(`groupes/g1/roues/r8/acces/${D.uid}`, { ok: true }, { exists: false })]);
+t('désigner un autre membre comme propriétaire : refusé', r.s !== 200);
+r = await get(A.tok, 'groupes/g1/roues/r1');
+t('l\'organisateur n\'a AUCUN accès implicite à la roue d\'un membre', r.s === 403, r.s);
+r = await get(D.tok, 'groupes/g1/roues/r1');
+t('membre sans accès : lecture refusée', r.s === 403);
+r = await commit(D.tok, [set(`groupes/g1/roues/r1/acces/${D.uid}`, { ok: true })]);
+t('un membre ne peut pas se donner accès', r.s !== 200);
+r = await commit(gagnant.tok, [set(`groupes/g1/roues/r1/acces/${D.uid}`, { ok: true })]);
+t('le propriétaire partage la roue avec un autre membre', r.s === 200, JSON.stringify(r.j).slice(0, 200));
+r = await get(D.tok, 'groupes/g1/roues/r1');
+t('après partage : roue lisible par ce membre', r.s === 200);
+r = await commit(gagnant.tok, [set(`groupes/g1/roues/r1/acces/${perdant.uid}`, { ok: true })]);
+t('partager avec quelqu\'un qui n\'est pas membre du groupe : refusé', r.s !== 200);
+r = await commit(D.tok, [set(`groupes/g1/roues/r1/acces/${A.uid}`, { ok: true })]);
+t('un simple accès ne permet pas de repartager (seul le propriétaire)', r.s !== 200);
+r = await roue(D, 'r2', [set(`groupes/g1/roues/r2/acces/${gagnant.uid}`, { ok: true })]);
+t('un autre membre crée sa roue et la partage dès la création', r.s === 200, JSON.stringify(r.j).slice(0, 200));
+r = await get(gagnant.tok, 'groupes/g1/roues/r2');
+t('partage entre membres sans l\'organisateur : lisible', r.s === 200);
+r = await get(A.tok, 'groupes/g1/roues/r2');
+t('l\'organisateur ne la voit pas via l\'application', r.s === 403);
 r = await get(gagnant.tok, 'groupes/g1');
 t('membre : voit le groupe', r.s === 200);
-r = await commit(A.tok, [set(`groupes/g1/roues/r1/acces/${gagnant.uid}`, { ok: true })]);
-r = await get(gagnant.tok, 'groupes/g1/roues/r1');
-t('après accès donné : roue 1 lisible', r.s === 200);
-r = await get(gagnant.tok, 'groupes/g1/roues/r2');
-t('roue 2 reste refusée', r.s === 403);
-r = await commit(gagnant.tok, [set(`groupes/g1/roues/r2/acces/${gagnant.uid}`, { ok: true })]);
-t('un membre ne peut pas se donner accès', r.s !== 200);
+// invitation créée par un simple membre
+r = await commit(gagnant.tok, [set('groupes/g1/invitations/INV5', { utilise: false, expire: future, par: gagnant.uid })]);
+t('un simple membre crée une invitation', r.s === 200, JSON.stringify(r.j).slice(0, 200));
+r = await commit(gagnant.tok, [set('groupes/g1/invitations/INV6', { utilise: false, expire: future, par: A.uid })]);
+t('une invitation au nom d\'un autre : refusée', r.s !== 200);
 
 // 4. Tours : création unique
-await commit(A.tok, [set(`groupes/g1/roues/r1/acces/${D.uid}`, { ok: true })]);
 const tour = (u, n, qui) => commit(u.tok, [set(`groupes/g1/roues/r1/tours/${n}`, { numero: n, options: qui, auteur: u.uid }, { exists: false })]);
 const [t1, t2] = await Promise.all([tour(gagnant, 5, 'Bob fait A'), tour(D, 5, 'Dan fait A')]);
 t('deux validations simultanées du tour 5 : un seul résultat accepté', (t1.s === 200) !== (t2.s === 200), `${t1.s} ${t2.s}`);
@@ -82,12 +108,14 @@ const perdantTour = t1.s === 200 ? D : gagnant;
 console.log('   code du refus pour le perdant :', code(t1.s === 200 ? t2 : t1));
 r = await get(perdantTour.tok, 'groupes/g1/roues/r1/tours/5');
 t('le perdant relit le résultat accepté', r.s === 200 && !!r.j.fields?.options);
-r = await commit(gagnant.tok, [upd('groupes/g1/roues/r1/tours/5', { options: 'écrasé' }, ['options'])]);
-t('un membre ne peut pas modifier un tour existant (pas d\'écrasement)', r.s !== 200);
-r = await commit(gagnant.tok, [del('groupes/g1/roues/r1/tours/5')]);
-t('un membre ne peut pas supprimer un tour', r.s !== 200);
+r = await commit(D.tok, [upd('groupes/g1/roues/r1/tours/5', { options: 'écrasé' }, ['options'])]);
+t('un membre non propriétaire ne peut pas modifier un tour existant (pas d\'écrasement)', r.s !== 200);
+r = await commit(D.tok, [del('groupes/g1/roues/r1/tours/5')]);
+t('un membre non propriétaire ne peut pas supprimer un tour', r.s !== 200);
 r = await commit(A.tok, [upd('groupes/g1/roues/r1/tours/5', { options: 'corrigé' }, ['options'])]);
-t('l\'organisateur peut corriger un tour', r.s === 200);
+t('l\'organisateur du groupe ne peut pas corriger un tour de roue qui n\'est pas la sienne', r.s !== 200);
+r = await commit(gagnant.tok, [upd('groupes/g1/roues/r1/tours/5', { options: 'corrigé' }, ['options'])]);
+t('le propriétaire de la roue peut corriger un tour', r.s === 200);
 r = await tour(gagnant, 6, 'x'); // création sans précondition conflictuelle
 t('tour suivant créé normalement', r.s === 200);
 r = await commit(gagnant.tok, [set('groupes/g1/roues/r1/tours/7', { numero: 7, options: 'x', auteur: D.uid }, { exists: false })]);
@@ -103,7 +131,7 @@ const q = await r.json();
 t('requête « tours après le n°5 » acceptée par les règles', r.status === 200 && q.some(x => x.document), JSON.stringify(q).slice(0, 150));
 
 // 7. Révocation
-r = await commit(A.tok, [del(`groupes/g1/membres/${gagnant.uid}`), del(`groupes/g1/roues/r1/acces/${gagnant.uid}`)]);
+r = await commit(A.tok, [del(`groupes/g1/membres/${gagnant.uid}`)]);
 t('organisateur révoque un membre', r.s === 200, JSON.stringify(r.j).slice(0, 200));
 r = await get(gagnant.tok, 'groupes/g1/roues/r1/tours/5');
 t('après révocation : lecture refusée', r.s === 403);
@@ -113,7 +141,7 @@ r = await commit(A.tok, [del(`groupes/g1/membres/${A.uid}`)]);
 t('l\'organisateur ne peut pas se supprimer lui-même', r.s !== 200);
 
 // 8. Sondes du test de santé (refus attendus)
-r = await commit(B.tok, [set('groupes/g1/roues/rX', { nom: 'x' })]);
+r = await commit(perdant.tok, [set('groupes/g1/roues/rX', { nom: 'x' })]);
 t('sonde : écriture interdite refusée', r.s !== 200);
 console.log(`\n${ok} ok, ${ko} échec`);
 console.log(ko === 0 ? 'ESSAI EMULATEUR OK' : 'ESSAI EMULATEUR : ECHEC');

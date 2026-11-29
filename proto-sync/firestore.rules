@@ -1,18 +1,24 @@
 rules_version = '2';
-// Prototype Akiletour : principe de règles, à valider (voir README).
+// Prototype Akiletour v2 : principe de règles, à valider (voir README).
+// Le code d'installation ci-dessous est secret : l'admin le remplace par un code aléatoire long
+// avant de publier. Les clients ne peuvent pas lire les règles ni le code.
 service cloud.firestore {
   match /databases/{db}/documents {
     function signed() { return request.auth != null; }
-    function base() { return /databases/$(db)/documents; }
+    function d() { return /databases/$(db)/documents; }
     function membre(g) {
       return signed() && exists(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid));
     }
     function orga(g) {
       return signed() && get(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid)).data.role == 'organisateur';
     }
+    // Propriétaire d'une roue = celui qui l'a créée (l'organisateur n'a aucun accès implicite).
+    function proprio(g, r) {
+      return signed() && get(/databases/$(db)/documents/groupes/$(g)/roues/$(r)).data.proprietaire == request.auth.uid;
+    }
     function acces(g, r) {
-      return signed() && (orga(g) ||
-        exists(/databases/$(db)/documents/groupes/$(g)/roues/$(r)/acces/$(request.auth.uid)));
+      return membre(g) &&
+        exists(/databases/$(db)/documents/groupes/$(g)/roues/$(r)/acces/$(request.auth.uid));
     }
     function invitationConsommee(g, code) {
       let ref = /databases/$(db)/documents/groupes/$(g)/invitations/$(code);
@@ -22,15 +28,21 @@ service cloud.firestore {
         && getAfter(ref).data.utilisePar == request.auth.uid;
     }
 
-    // Amorces : créées à la main dans la console, jamais par un client.
-    match /amorces/{g} { allow read, write: if false; }
+    // Installation : un seul document, créé une fois avec le code d'installation, dans la même
+    // écriture que le groupe. Illisible par les clients. Après, plus aucun groupe ne peut être créé.
+    match /installation/{x} {
+      allow read, update, delete: if false;
+      allow create: if signed() && x == 'amorce'
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code == 'REMPLACER_PAR_LE_CODE_D_INSTALLATION';
+    }
 
     match /groupes/{g} {
       allow create: if signed()
-        && exists(/databases/$(db)/documents/amorces/$(g))
-        && get(/databases/$(db)/documents/amorces/$(g)).data.code == request.resource.data.code
+        && !exists(/databases/$(db)/documents/installation/amorce)
+        && existsAfter(/databases/$(db)/documents/installation/amorce)
         && request.resource.data.organisateur == request.auth.uid
-        && request.resource.data.keys().hasOnly(['nom', 'organisateur', 'code']);
+        && request.resource.data.keys().hasOnly(['nom', 'organisateur']);
       allow read: if membre(g);
       allow update, delete: if false;
 
@@ -54,9 +66,12 @@ service cloud.firestore {
       match /invitations/{code} {
         allow get: if signed();
         allow list: if false;
-        allow create: if orga(g)
+        // Tout membre peut inviter (choix produit réglable : orga(g) pour réserver à l'organisateur).
+        allow create: if membre(g)
           && request.resource.data.utilise == false
-          && request.resource.data.expire is timestamp;
+          && request.resource.data.expire is timestamp
+          && request.resource.data.par == request.auth.uid
+          && request.resource.data.keys().hasOnly(['utilise', 'expire', 'par']);
         allow update: if signed()
           && resource.data.utilise == false
           && request.resource.data.utilise == true
@@ -64,16 +79,28 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['utilise', 'utilisePar'])
           && existsAfter(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid))
           && getAfter(/databases/$(db)/documents/groupes/$(g)/membres/$(request.auth.uid)).data.code == code;
-        allow delete: if orga(g);
+        allow delete: if orga(g) || (membre(g) && resource.data.par == request.auth.uid);
       }
 
       match /roues/{r} {
-        allow read: if acces(g, r);
-        allow write: if orga(g);
+        allow read: if acces(g, r) || (membre(g) && resource.data.proprietaire == request.auth.uid);
+        // Un membre crée une roue dont il est propriétaire, avec son propre accès dans la même écriture.
+        allow create: if membre(g)
+          && request.resource.data.proprietaire == request.auth.uid
+          && request.resource.data.keys().hasOnly(['nom', 'proprietaire'])
+          && existsAfter(/databases/$(db)/documents/groupes/$(g)/roues/$(r)/acces/$(request.auth.uid));
+        allow update, delete: if membre(g) && proprio(g, r);
 
         match /acces/{uid} {
-          allow read: if orga(g) || (signed() && request.auth.uid == uid);
-          allow write: if orga(g);
+          allow read: if membre(g) && (proprio(g, r) || request.auth.uid == uid);
+          // Le propriétaire de la roue donne ou retire l'accès à un membre du groupe.
+          // Création : le propriétaire de la roue (après l'écriture, donc aussi à la création de la roue)
+          // donne l'accès à un membre du groupe. Retrait : le propriétaire, ou la personne concernée.
+          allow create: if membre(g)
+            && getAfter(/databases/$(db)/documents/groupes/$(g)/roues/$(r)).data.proprietaire == request.auth.uid
+            && exists(/databases/$(db)/documents/groupes/$(g)/membres/$(uid));
+          allow delete: if membre(g) && (proprio(g, r) || request.auth.uid == uid);
+          allow update: if false;
         }
 
         match /tours/{n} {
@@ -82,7 +109,7 @@ service cloud.firestore {
             && n.matches('[0-9]+')
             && request.resource.data.keys().hasOnly(['numero', 'options', 'auteur'])
             && request.resource.data.auteur == request.auth.uid;
-          allow update, delete: if orga(g);
+          allow update, delete: if membre(g) && proprio(g, r);
         }
       }
     }

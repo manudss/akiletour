@@ -71,12 +71,16 @@ public class MainActivity extends Activity {
         Timestamp future = new Timestamp(new Date(System.currentTimeMillis() + 3 * 86400000L));
         DocumentReference g = fa.collection("groupes").document("g1");
         WriteBatch w = fa.batch();
-        w.set(g, m("nom", "Famille", "organisateur", ua, "code", "AMORCE1"));
+        w.set(fa.collection("installation").document("amorce"), m("code", "REMPLACER_PAR_LE_CODE_D_INSTALLATION"));
+        w.set(g, m("nom", "Famille", "organisateur", ua));
         w.set(g.collection("membres").document(ua), m("nom", "Anne", "role", "organisateur", "code", "-"));
         wait(w.commit());
         ok("A crée le groupe et son organisateur (règles appliquées)", true, "");
-        wait(g.collection("invitations").document("INV1").set(m("utilise", false, "expire", future)));
-        wait(g.collection("roues").document("r1").set(m("nom", "Vaisselle")));
+        wait(g.collection("invitations").document("INV1").set(m("utilise", false, "expire", future, "par", ua)));
+        WriteBatch wr = fa.batch();
+        wr.set(g.collection("roues").document("r1"), m("nom", "Vaisselle", "proprietaire", ua));
+        wr.set(g.collection("roues").document("r1").collection("acces").document(ua), m("ok", true));
+        wait(wr.commit());
 
         DocumentReference gb = fb.collection("groupes").document("g1");
         WriteBatch j = fb.batch();
@@ -87,7 +91,10 @@ public class MainActivity extends Activity {
         wait(g.collection("roues").document("r1").collection("acces").document(ub).set(m("ok", true)));
 
         // Refus : B ne peut pas se donner accès à une autre roue.
-        wait(g.collection("roues").document("r2").set(m("nom", "Courses")));
+        WriteBatch wr2 = fa.batch();
+        wr2.set(g.collection("roues").document("r2"), m("nom", "Courses", "proprietaire", ua));
+        wr2.set(g.collection("roues").document("r2").collection("acces").document(ua), m("ok", true));
+        wait(wr2.commit());
         try { wait(gb.collection("roues").document("r2").collection("acces").document(ub).set(m("ok", true))); ok("B refusé pour se donner un accès", false, "accepté"); }
         catch (Exception e) {
             Throwable c = e.getCause() != null ? e.getCause() : e;
