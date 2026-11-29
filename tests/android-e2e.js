@@ -10,17 +10,28 @@ process.on('uncaughtException', e => arret('exception non rattrapée : ' + (e &&
 process.on('unhandledRejection', e => arret('promesse rejetée : ' + (e && e.message || e)));
 const sleep = s => new Promise(r => setTimeout(r, s * 1000));
 const ok = (c, m) => { if (!c) { console.error('ECHEC: ' + m); process.exit(1); } console.log('ok: ' + m); };
+let fini = false;
+// Garde-fou : si Node s'arrête avant le marqueur de fin (émulateur tombé, promesse jamais résolue), ce n'est pas un succès.
+process.on('exit', c => { if (!fini && c === 0) { console.error("ECHEC: le test s'est arrêté avant la fin (marqueur 'Android E2E OK' absent)"); process.exitCode = 1; } });
 const note = m => console.log('non vérifié: ' + m);
 fs.mkdirSync('e2e-out', { recursive: true });
 const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
 
 const noCrash = (label, cmd) => {
   const log = sh(cmd || 'adb logcat -d -b crash -s AndroidRuntime:E || true');
-  const bad = /FATAL EXCEPTION[\s\S]{0,300}?Process: app\.akiletour/.test(log);
-  if (!bad && /FATAL EXCEPTION/.test(log)) console.log('note : plantage hors app (processus système, ex. UiAutomation), non compté comme plantage de l\'app');
+  // Seul un plantage du processus de l'appli compte. Un plantage d'UiAutomation (outil de test de l'émulateur, sans "Process: app.akiletour") est signalé mais n'est pas un défaut de l'appli.
+  const bad = /FATAL EXCEPTION[^\n]*\n[^\n]*Process: app\.akiletour/.test(log);
+  if (!bad && /FATAL EXCEPTION/.test(log)) note('plantage hors appli ignoré (UiAutomation ou autre processus de test) : ' + label);
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
+// Diagnostic complet quand le test cale : journal filtré (appli, ActivityManager, plantages, WebView), processus, écran au premier plan, capture.
+function diag(label) {
+  const w = (f, c) => { try { fs.writeFileSync('e2e-out/' + f, sh(c)); } catch (x) { } };
+  w('diag-' + label + '-logcat-appli.txt', "adb logcat -d -b all | grep -a -E 'akiletour|ActivityManager|AndroidRuntime|am_(crash|anr|proc|kill|low)|chromium|WebView|ANR|lowmemory|Force finishing|Process .* has died' | tail -400 || true");
+  w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
+  try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
+}
 async function cdp(soft) {
   let pid = '';
   for (let i = 0; i < 20 && !pid; i++) { pid = sh('adb shell pidof app.akiletour || true'); if (!pid) await sleep(1); }
@@ -46,7 +57,7 @@ async function cdp(soft) {
   let id = 0; const wait = {};
   ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.id && wait[m.id]) { wait[m.id](m); delete wait[m.id]; } };
   return {
-    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)), 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
+    ev: expr => new Promise((res, rej) => { const i = ++id; const t = setTimeout(() => { diag('devtools-sans-reponse'); arret('pas de réponse DevTools en 40 s pour : ' + String(expr).slice(0, 80)) }, 40000); wait[i] = m => { clearTimeout(t); res(m.result && m.result.result ? m.result.result.value : undefined); }; ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, returnByValue: true, awaitPromise: true } })); }),
     close: () => ws.close()
   };
 }
@@ -344,5 +355,6 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   for (const t0 of existingBefore.tours) { const t1 = s2.tours.find(x => x.id === t0.id); ok(t1 && diff(t0, t1, 'x', []).length === 0, 'après imports : roue "' + t0.name + '" intacte'); }
   noCrash('mode dates : aucun plantage');
   c.close();
+  fini = true;
   console.log('Android E2E OK');
 })().catch(e => { console.error(e.stack || e.message); process.exit(1); });
