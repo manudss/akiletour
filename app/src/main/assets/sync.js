@@ -605,6 +605,9 @@
 
   window.AkSync = {
     disponible: function () { return !!PONT; },
+    /* Identite d'installation : uid d'authentification du membre local (mis en cache a
+       l'activation/jointure ; le pont natif en secours). */
+    uid: function () { return (st.moi && st.moi.uid) || (PONT ? PONT.uid() : '') },
     actif: function () { return !!(st && st.actif && st.groupe); },
     init: init,
     render: render,
