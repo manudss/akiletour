@@ -147,6 +147,17 @@
     if (opts.plan) t.plan = opts.plan;
     return true;
   }
+  /* Le marqueur vit dans opened[n] ET dans l'entree d'historique : apres un rechargement
+     depuis le stockage local (JSON), ce ne sont plus les memes objets — poser ou lever le
+     marqueur des deux cotes, sinon l'interface et l'etat divergent (case n°3 de nuit). */
+  function poseAttente(t, n, att) {
+    var local = t.opened[n];
+    if (local) { if (att) local.syncAttente = true; else delete local.syncAttente; }
+    for (var i = 0; i < t.history.length; i++) {
+      var h = t.history[i];
+      if (h.n === n && h !== local) { if (att) h.syncAttente = true; else delete h.syncAttente; }
+    }
+  }
   function nomMembre(uid) {
     var c = st.membresCache || [];
     for (var i = 0; i < c.length; i++) if (c[i].uid === uid) return c[i].nom;
@@ -239,8 +250,8 @@
         if (distant && canonJson(distant.assign) !== canonJson(local.assign)) {
           adopterTour(t, doc, true); change = true;
           A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » : résultat officiel adopté (' + nomMembre(doc.auteur) + ')');
-        } else if (doc.enAttente) { if (!local.syncAttente) { local.syncAttente = true; change = true; } }
-        else if (local.syncAttente) { delete local.syncAttente; change = true; }
+        } else if (doc.enAttente) { if (!local.syncAttente) { poseAttente(t, n, true); change = true; } }
+        else if (local.syncAttente) { poseAttente(t, n, false); change = true; }
       }
     });
     /* Un tour validé ici mais absent du groupe (correction du propriétaire) : on le retire, sauf s'il est encore en attente d'envoi. */
