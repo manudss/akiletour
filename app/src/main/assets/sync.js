@@ -138,6 +138,9 @@
     Object.keys(t.opened).forEach(function (k) { if (+k >= n && !t.opened[k].validated) delete t.opened[k]; });
     res.validated = true; res.syncSource = true;
     if (doc.auteur) res.auteur = doc.auteur;
+    /* Marqueur d'attente durable, fonde sur les metadonnees reelles du snapshot :
+       present tant que l'ecriture n'est pas confirmee par le serveur. */
+    if (doc.enAttente) res.syncAttente = true; else delete res.syncAttente;
     t.opened[n] = res;
     t.history = t.history.filter(function (x) { return x.n !== n; });
     t.history.push(res);
@@ -236,7 +239,8 @@
         if (distant && canonJson(distant.assign) !== canonJson(local.assign)) {
           adopterTour(t, doc, true); change = true;
           A().toast('Case ' + (n + 1) + ' de « ' + t.name + ' » : résultat officiel adopté (' + nomMembre(doc.auteur) + ')');
-        } else if (local.syncAttente) { delete local.syncAttente; change = true; }
+        } else if (doc.enAttente) { if (!local.syncAttente) { local.syncAttente = true; change = true; } }
+        else if (local.syncAttente) { delete local.syncAttente; change = true; }
       }
     });
     /* Un tour validé ici mais absent du groupe (correction du propriétaire) : on le retire, sauf s'il est encore en attente d'envoi. */

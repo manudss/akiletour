@@ -516,7 +516,8 @@ public class SyncBridge {
                 try {
                     JSONArray arr = new JSONArray();
                     for (DocumentSnapshot d : snap.getDocuments()) {
-                        JSONObject o = new JSONObject().put("numero", d.getId()).put("auteur", d.getString("auteur"));
+                        JSONObject o = new JSONObject().put("numero", d.getId()).put("auteur", d.getString("auteur"))
+                            .put("enAttente", d.getMetadata().hasPendingWrites());
                         Object opts = d.get("options");
                         o.put("options", opts == null ? JSONObject.NULL : new JSONObject((Map<String, Object>) opts));
                         arr.put(o);

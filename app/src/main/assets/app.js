@@ -184,9 +184,9 @@
     else h += '<p class="note">Case suivante : n°' + (next + 1) + '. Seule cette case peut s\'ouvrir.</p>';
     h += '<div class="grid">';
     for (var i = 0; i < t.cases; i++) {
-      var open = !!t.opened[i], isNext = i === next;
-      h += '<button class="case' + (open ? ' open' : '') + (isNext ? ' next' : '') + (!open && !isNext ? ' locked' : '') + '" style="background:' + th[1] + '" data-act="case" data-i="' + i + '" ' + (!open && !isNext ? 'aria-disabled="true"' : '') +
-        ' aria-label="Case ' + (i + 1) + (open ? ', ouverte' : isNext ? ', à ouvrir' : ', verrouillée') + '"><span class="in">' + (open ? 'n°' + (i + 1) : '') + '</span><span class="door">' + (i + 1) + '</span></button>';
+      var open = !!t.opened[i], isNext = i === next, enAttente = open && t.opened[i].syncAttente;
+      h += '<button class="case' + (open ? ' open' : '') + (isNext ? ' next' : '') + (!open && !isNext ? ' locked' : '') + (enAttente ? ' attente' : '') + '" style="background:' + th[1] + '" data-act="case" data-i="' + i + '" ' + (!open && !isNext ? 'aria-disabled="true"' : '') +
+        ' aria-label="Case ' + (i + 1) + (open ? ', ouverte' : isNext ? ', à ouvrir' : ', verrouillée') + (enAttente ? ', synchronisation en attente' : '') + '"><span class="in">' + (open ? 'n°' + (i + 1) + (enAttente ? ' · attente' : '') : '') + '</span><span class="door">' + (i + 1) + '</span></button>';
     }
     h += '</div><button class="fab sec" data-act="hist">Historique et compteurs</button>';
     $app.innerHTML = h;
@@ -311,6 +311,7 @@
       return '<li><span class="dot" style="background:' + personColor(res, p.id) + ';border:1px solid #0003"></span><span class="who"><b>' + esc(p.name) + '</b><small>' + (isAbs ? 'Absent, pas dans la roue' : items.map(function (x) { return esc(x.name); }).join(', ')) + '</small></span>' +
         (res.validated ? '' : '<button class="abs" data-act="abs" data-p="' + p.id + '" aria-pressed="' + isAbs + '">Absent</button>') + '</li>';
     }).join('') + '</ul>';
+    if (res.validated && res.syncAttente) h += '<p class="note">Validé hors ligne : synchronisé au retour du réseau, pas encore confirmé par le groupe.</p>';
     if (!res.validated) h += '<button class="fab" data-act="valid">Valider ce tour</button><button class="fab sec" data-act="cal">Fermer sans valider</button>';
     else h += '<p class="note">Tour validé.</p>';
     h += '</div>';

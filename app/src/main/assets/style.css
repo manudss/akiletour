@@ -31,6 +31,7 @@ input[type=text],input[type=number],select,textarea{font:inherit;padding:10px 12
 .case .in{position:absolute;inset:0;border-radius:6px;background:#2b1a0a;display:flex;align-items:center;justify-content:center;color:var(--sand);font-size:14px;overflow:hidden}
 .case .door{position:absolute;inset:0;border-radius:6px;background:var(--c);display:flex;align-items:center;justify-content:center;transform-origin:left center;transition:transform .8s ease}
 .case.open .door{transform:rotateY(-62deg);background:var(--d)}
+.case.attente{border-style:dashed}
 .case.next{box-shadow:0 0 0 4px var(--amber);animation:pulse 1.6s infinite}
 .case.locked{opacity:.55}
 @keyframes pulse{50%{box-shadow:0 0 0 8px #ffb30066}}

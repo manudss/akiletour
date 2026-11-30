@@ -378,11 +378,13 @@ async function diag() {
   ok(true, 'hors ligne : le message « synchronise au retour du reseau » est visible (signal utilisateur)');
   await attend(cB, `${NBHIST} === 3`, 'tour valide localement chez B (ecriture en file)', 120);
   ok(true, 'hors ligne : B valide localement, sans plantage ni blocage (transaction en echec, ecriture mise en file)');
-  /* Le drapeau interne syncAttente n est PAS asserte : l echo local de la propre ecriture
-     (compense en latence, SANS confirmation serveur) remplace aussitot l entree, par
-     conception — voir la note UX dans le rapport. La preuve durable du passage en file
-     est dans le journal espion ; la garantie est prouvee cote serveur ci-dessous. */
+  /* Marqueur d'attente durable, fonde sur hasPendingWrites du snapshot (metadonnee
+     reelle) : pose a la validation, conserve par l echo local non confirme, leve
+     seulement quand le serveur confirme. Asserte ici, apres reprise, et a la fin. */
+  ok((await cB.ev(`(window.__akApp.getState().tours[0].history[2]||{}).syncAttente === true`)) === true, 'hors ligne : le tour non confirme porte le marqueur d\'attente (metadonnee hasPendingWrites)');
+  ok((await cB.ev(`!!document.querySelector('.case[data-i="2"].attente')`)) === true, 'hors ligne : la case 3 porte le marqueur visible « attente » au calendrier (pas encore confirmee par le groupe)');
   ok((await cB.ev(`(window.__synclog||[]).some(function(e){ return e.k === 'res' && e.j.indexOf('"file":true') >= 0; })`)) === true, 'hors ligne : l\'ecriture est passee par la file hors ligne (journal espion, file:true)');
+  await shot('07-horsligne-attente.png', PKGB);
   const repAbsent = await fetch(urlTour3(), { headers: { Authorization: 'Bearer owner' } });
   ok(repAbsent.status === 404, 'hors ligne : le tour est ABSENT du serveur pendant la coupure (relecture administrative, ' + repAbsent.status + ') — il n\'est pas presente comme synchronise');
   await sleep(15);
@@ -396,6 +398,9 @@ async function diag() {
   cB = await cdpPour(PKGB, 9223, true);
   await instrumenter(cB);
   ok((await cB.ev(NBHIST)) === 3, 'hors ligne : le tour mis en file est conserve localement apres la mort du processus (reseau toujours coupe)');
+  ok((await cB.ev(`(window.__akApp.getState().tours[0].history[2]||{}).syncAttente === true`)) === true, 'hors ligne : le marqueur d\'attente survit a la mort du processus (file persistee)');
+  await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
+  ok((await cB.ev(`!!document.querySelector('.case[data-i="2"].attente')`)) === true, 'hors ligne : le marqueur visible « attente » est toujours la apres la reprise (reseau coupe)');
   ok((await cB.ev(`window.AkSync && AkSync.actif ? AkSync.actif() : false`)) === true, 'hors ligne : synchro reactivee d\'elle-meme apres la mort du processus, reseau toujours coupe');
 
   sh('adb shell svc wifi enable; adb shell svc data enable');
@@ -420,7 +425,12 @@ async function diag() {
   console.log('preuve hors ligne hB : ' + String(hBhl).slice(0, 400));
   ok(canon(hAhl) === canon(hBhl), 'hors ligne : historiques identiques au contenu apres confirmation serveur (aucun doublon de la file)');
   ok((await cA.ev(`(window.__akApp.getState().tours[0].history[2]||{}).auteur || ''`)) === uidB, 'hors ligne : le tour recu par A est signe de l\'uid de B');
-  await shot('07-horsligne-retabli.png', PKGB);
+  /* Fin de l\'attente au bon moment : une fois le serveur confirmé, le marqueur disparait. */
+  await attend(cB, `(window.__akApp.getState().tours[0].history[2]||{}).syncAttente !== true`, 'marqueur d\'attente leve apres confirmation serveur', 90);
+  ok(true, 'hors ligne : le marqueur d\'attente disparait quand le serveur confirme (echo confirme, hasPendingWrites faux)');
+  await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
+  ok((await cB.ev(`!document.querySelector('.case[data-i="2"].attente')`)) === true, 'hors ligne : le marqueur visible « attente » a disparu du calendrier apres confirmation');
+  await shot('08-horsligne-retabli.png', PKGB);
 
   /* ---- Reprise apres mort de processus : B est tue puis relance ; la synchro doit
      reprendre d'elle-meme (configuration conservee, ecoutes retablies, meme identite).
