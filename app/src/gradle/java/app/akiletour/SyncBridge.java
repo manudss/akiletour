@@ -13,6 +13,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.MetadataChanges;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.WriteBatch;
 import java.util.ArrayList;
@@ -510,8 +511,12 @@ public class SyncBridge {
 
     private String ecouterTours(FirebaseFirestore f, String gid, JSONObject p) {
         final String rid = p.optString("roue");
+        /* MetadataChanges.INCLUDE : la confirmation serveur d'une écriture en file est un
+           changement de métadonnée seule (hasPendingWrites passe à faux, données identiques).
+           Sans INCLUDE (défaut EXCLUDE), cet événement n'arrive jamais au listener et le
+           marqueur d'attente ne serait jamais levé après une reprise hors ligne. */
         ListenerRegistration r = groupe(f, gid).collection("roues").document(rid).collection("tours")
-            .addSnapshotListener((snap, err) -> {
+            .addSnapshotListener(MetadataChanges.INCLUDE, (snap, err) -> {
                 if (err != null || snap == null) return;
                 try {
                     JSONArray arr = new JSONArray();
