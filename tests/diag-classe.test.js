@@ -15,4 +15,6 @@ r = classer('11-30 07:36:00.042 524 1 I ActivityManager: Killing 999:com.autre.a
 r = classer('11-30 07:36:00.042 524 1 I ActivityManager: Killing 6388:app.akiletour/u0a194 (adj 900): empty #17', true); assert.strictEqual(r.classe, 'tuerie-systeme-autre');
 // Négatif : processus présent, rien de suspect.
 r = classer('', false); assert.strictEqual(r.classe, 'processus-present-cause-inconnue');
+// Preuve réelle n°2 (run 46376323019 tentative 2, job 34) : une tuerie légitime plus tôt (deletePackageX, désinstallation du test) puis la tuerie GMS : c'est la dernière qui compte.
+r = classer(lire('morts-run2-34.txt'), true); assert.strictEqual(r.classe, 'tuerie-systeme-dependance-gms', r.classe);
 console.log('Classement des disparitions de processus OK (réel + 6 cas négatifs)');

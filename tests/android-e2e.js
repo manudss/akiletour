@@ -27,12 +27,26 @@ const noCrash = (label, cmd) => {
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
+// Observation seule (aucune modification de l'appareil) : connexions du processus de l'appli à des fournisseurs de contenu (dont le FontsProvider de GMS), pour établir qui le sollicite et quand.
+function provDump(label) {
+  try {
+    const bloc = sh("adb shell dumpsys activity processes | awk '/\\*APP\\*|PERS\\*/{p=0} /ProcessRecord\\{[^}]*:app\\.akiletour\\//{p=1} p' | head -120 || true");
+    fs.writeFileSync('e2e-out/prov-' + label + '.txt', bloc);
+    const l = bloc.split('\n').filter(x => /conProviders|ContentProviderConnection|provider|Provider/.test(x)).map(x => x.trim()).join(' | ');
+    console.log('PROVIDERS (' + label + ') : ' + (bloc ? (l || 'aucune connexion fournisseur listée') : 'processus appli non trouvé') .slice(0, 600));
+  } catch (x) { console.log('PROVIDERS (' + label + ') : lecture impossible (' + String(x.message).split('\n')[0].slice(0, 80) + ')'); }
+}
 // Diagnostic complet quand le test cale : journal filtré (appli, ActivityManager, plantages, WebView), processus, écran au premier plan, capture.
 function diag(label) {
   const w = (f, c) => { try { fs.writeFileSync('e2e-out/' + f, sh(c)); } catch (x) { } };
   w('diag-' + label + '-logcat-appli.txt', "adb logcat -d -b all | grep -a -E 'akiletour|ActivityManager|AndroidRuntime|am_(crash|anr|proc|kill|low)|chromium|WebView|ANR|lowmemory|Force finishing|Process .* has died' | tail -400 || true");
   w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
   try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
+  provDump('echec-' + label);
+  w('diag-' + label + '-crash-buffer.txt', "adb logcat -d -b crash || true");
+  w('diag-' + label + '-dropbox.txt', "adb shell dumpsys dropbox --print 2>&1 | grep -a -B2 -A40 -E 'gms|tombstone|crash|anr' | head -400 || true");
+  w('diag-' + label + '-gms-pids.txt', "(adb shell pidof com.google.android.gms; adb shell pidof com.google.android.gms.persistent; adb shell 'ls -la /data/tombstones 2>&1 | head -20'; adb shell getprop ro.build.fingerprint; adb shell 'dumpsys package com.google.android.gms | grep -E \"versionName|lastUpdateTime\"' ) 2>&1 || true");
+  w('diag-' + label + '-logcat-gms.txt', "adb logcat -d -b all | grep -a -E 'com.google.android.gms|GmsCore|DEBUG|libc|tombstone|signal [0-9]+|lowmemory|lmkd' | tail -300 || true");
   // Journal complet (sans coupe à 400 lignes) des morts de processus, et classement de la cause : on le DIT, on ne relance rien et l'échec reste un échec.
   try {
     const morts = sh("adb logcat -d -b all | grep -a -E 'am_kill|am_proc_died|am_crash|am_anr|FATAL EXCEPTION|Killing [0-9]+:|has died' || true");
@@ -247,6 +261,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   const addD = (d, n) => c.ev(`AkLogic.addDays(${JSON.stringify(d)}, ${n})`);
   const existingBefore = await stateF();
   const evClick = sel => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`);
+  provDump('avant-calendrier');
   /* F1. Création en mode dates par l'interface */
   await c.ev("document.querySelector('[data-act=back]') && document.querySelector('[data-act=back]').click(), 1"); await sleep(1);
   await clickSel('[data-act=new]'); await sleep(1);

@@ -1,0 +1,28 @@
+11-30 08:07:48.307   524   815 I am_proc_died: [0,952,WebViewLoader-x86_64,-700,0]
+11-30 08:08:05.408   524   575 I ActivityManager: Killing 3725:com.android.intentresolver/u0a92 (adj 0): change com.android.intentresolver
+11-30 08:08:05.408   524   575 I am_kill : [0,3725,com.android.intentresolver,0,change com.android.intentresolver]
+11-30 08:08:05.943   524   575 I ActivityManager: Killing 3800:com.android.nfc/1027 (adj 0): change com.android.nfc
+11-30 08:08:05.943   524   575 I am_kill : [0,3800,com.android.nfc,0,change com.android.nfc]
+11-30 08:08:07.048   524   575 I ActivityManager: Killing 2535:com.google.android.gm/u0a143 (adj 0): change com.google.android.gm
+11-30 08:08:07.048   524   575 I am_kill : [0,2535,com.google.android.gm,0,change com.google.android.gm]
+11-30 08:08:07.855   524   551 I ActivityManager: Killing 3029:app.akiletour/u0a192 (adj 900): stop app.akiletour due to deletePackageX
+11-30 08:08:07.855   524   551 I am_kill : [0,3029,app.akiletour,900,stop app.akiletour due to deletePackageX]
+11-30 08:08:07.948   524   551 I ActivityManager: Killing 3246:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 905): isolated not needed
+11-30 08:08:07.948   524   551 I am_kill : [0,3246,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,905,isolated not needed]
+11-30 08:08:08.040   524  1090 I am_proc_died: [0,3246,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,905,19]
+11-30 08:08:22.976   524   575 I ActivityManager: Killing 4593:com.google.android.settings.intelligence/u0a118 (adj 0): change com.google.android.settings.intelligence
+11-30 08:08:22.976   524   575 I am_kill : [0,4593,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+11-30 08:08:31.727   524  2277 I ActivityManager: Process com.google.android.gms (pid 1430) has died: fg  BTOP
+11-30 08:08:31.730   524  2277 I am_proc_died: [0,1430,com.google.android.gms,0,3]
+11-30 08:08:31.787   524  2196 I ActivityManager: Process com.google.android.gms.persistent (pid 1358) has died: fg  BTOP
+11-30 08:08:31.787   524  2196 I am_proc_died: [0,1358,com.google.android.gms.persistent,0,3]
+11-30 08:08:31.799   524  2196 I ActivityManager: Killing 4166:app.akiletour/u0a193 (adj 0): depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)
+11-30 08:08:31.800   524  2196 I am_kill : [0,4166,app.akiletour,0,depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]
+11-30 08:08:31.854   524  2275 I am_proc_died: [0,4166,app.akiletour,0,2]
+11-30 08:08:31.857   524  2275 I ActivityManager: Killing 4239:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a193i1 (adj 0): isolated not needed
+11-30 08:08:31.857   524  2275 I am_kill : [0,4239,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,isolated not needed]
+11-30 08:08:31.944   524   814 I am_proc_died: [0,4239,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+11-30 08:08:32.348   524  1847 I ActivityManager: Process com.google.android.gms.ui (pid 4798) has died: svc SVC 
+11-30 08:08:32.348   524  1847 I am_proc_died: [0,4798,com.google.android.gms.ui,500,10]
+11-30 08:08:40.832   524   575 I ActivityManager: Killing 4637:com.google.android.settings.intelligence/u0a118 (adj 0): change com.google.android.settings.intelligence
+11-30 08:08:40.832   524   575 I am_kill : [0,4637,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
