@@ -4,7 +4,7 @@
   "private": true,
   "description": "Akiletour? : tours de tâches équitables",
   "scripts": {
-    "test": "node --test tests/logic.test.js tests/sync-secrets.test.js && node tests/ui.test.js",
+    "test": "node --test tests/logic.test.js tests/sync-secrets.test.js tests/sync-attente.test.js && node tests/ui.test.js",
     "test:logic": "node --test tests/logic.test.js",
     "test:ui": "node tests/ui.test.js",
     "build:apk": "bash scripts/build-apk.sh",
