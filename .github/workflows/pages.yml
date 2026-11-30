@@ -2,7 +2,7 @@ name: Page de confidentialité (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['docs/index.html', 'docs/confidentialite.html', 'docs/img/**', '.github/workflows/pages.yml']
+    paths: ['.github/scripts/page-version.js', 'docs/index.html', 'docs/confidentialite.html', 'docs/img/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,14 @@ jobs:
       - uses: actions/checkout@v4
       # Seuls la page de présentation, la politique de confidentialité et les images sont publiés (pas docs/play-store ni docs/release.md).
       - run: mkdir site && cp docs/index.html docs/confidentialite.html site/ && cp -r docs/img site/img
+      # Affiche la dernière release publiée. Si elle est illisible, le texte neutre « Dernière version publiée » reste (jamais un numéro faux).
+      - name: Version de la dernière release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/page-version.test.js
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName || true)"
+          if [ -n "$tag" ]; then node .github/scripts/page-version.js site/index.html "$tag"; else echo "::warning::dernière release illisible, texte neutre conservé"; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
