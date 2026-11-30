@@ -43,6 +43,7 @@ function diag(label) {
   w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
   try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
   provDump('echec-' + label);
+  try { gmsNote('ÉCHEC (' + label + ') état GMS : ' + gmsPids()); fs.writeFileSync('e2e-out/gms-historique.txt', gmsHisto.join('\n') + '\n'); } catch (x) { }
   w('diag-' + label + '-crash-buffer.txt', "adb logcat -d -b crash || true");
   w('diag-' + label + '-dropbox.txt', "adb shell dumpsys dropbox --print 2>&1 | grep -a -B2 -A40 -E 'gms|tombstone|crash|anr' | head -400 || true");
   w('diag-' + label + '-gms-pids.txt', "(adb shell pidof com.google.android.gms; adb shell pidof com.google.android.gms.persistent; adb shell 'ls -la /data/tombstones 2>&1 | head -20'; adb shell getprop ro.build.fingerprint; adb shell 'dumpsys package com.google.android.gms | grep -E \"versionName|lastUpdateTime\"' ) 2>&1 || true");
@@ -85,11 +86,32 @@ async function cdp(soft) {
     close: () => ws.close()
   };
 }
+// Expérience (observation + attente bornée) : avant le premier lancement de l'appli, attendre que les processus GMS aient des pid stables, et écrire tout l'historique (pid, uptime). Rien n'est modifié sur l'appareil, aucune assertion n'est changée.
+const uptimeS = () => { try { return Number(sh("adb shell cat /proc/uptime").split(' ')[0]); } catch (e) { return -1; } };
+const gmsPids = () => { try { return sh("echo $(adb shell pidof com.google.android.gms || true)/$(adb shell pidof com.google.android.gms.persistent || true)"); } catch (e) { return '?/?'; } };
+const gmsHisto = [];
+const gmsNote = m => { const l = '[uptime ' + uptimeS().toFixed(0) + ' s] ' + m; gmsHisto.push(l); console.log('GMS ' + l); };
+async function porteGms(stableS, plafondS) {
+  const t0 = Date.now(); let prec = null, depuis = Date.now(), changements = 0;
+  for (;;) {
+    const cur = gmsPids(), now = Date.now();
+    if (cur !== prec) { if (prec !== null) changements++; gmsNote('pid gms/persistent = ' + cur + (prec === null ? ' (premier relevé)' : ' (changement, était ' + prec + ')')); prec = cur; depuis = now; }
+    const vide = /^\/|\/$/.test(cur);
+    if (!vide && (now - depuis) / 1000 >= stableS) { gmsNote('QUALIFIÉ : pid stables depuis ' + stableS + ' s, ' + changements + ' changement(s) observé(s), attente totale ' + Math.round((now - t0) / 1000) + ' s ; aucune garantie de fin d\'amorçage'); break; }
+    if ((now - t0) / 1000 >= plafondS) { gmsNote('NON QUALIFIÉ : pas de stabilité ' + stableS + ' s en ' + plafondS + ' s (' + changements + ' changement(s)) ; le test continue SANS qualification'); break; }
+    await sleep(2);
+  }
+  try { fs.writeFileSync('e2e-out/gms-historique.txt', gmsHisto.join('\n') + '\n'); } catch (e) { }
+  return changements;
+}
 const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6); };
 
 (async () => {
   const apk = process.env.APK || 'build/akiletour.apk';
-  sh('adb wait-for-device'); sh('adb logcat -c');
+  sh('adb wait-for-device');
+  await porteGms(60, 180);
+  gmsNote('premier lancement de l\'appli (installation puis start)');
+  sh('adb logcat -c');
   sh(`adb install -r ${apk}`); ok(true, 'installation de l\'APK de version');
   await start();
   ok(/app\.akiletour/.test(top()), 'écran de l\'appli au premier plan');
@@ -262,6 +284,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   const existingBefore = await stateF();
   const evClick = sel => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`);
   provDump('avant-calendrier');
+  gmsNote('état GMS avant le calendrier : ' + gmsPids());
   /* F1. Création en mode dates par l'interface */
   await c.ev("document.querySelector('[data-act=back]') && document.querySelector('[data-act=back]').click(), 1"); await sleep(1);
   await clickSel('[data-act=new]'); await sleep(1);
