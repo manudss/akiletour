@@ -207,3 +207,17 @@ jobs:
               core.error(`Téléversement incomplet. Brouillon ${draft.data.id} conservé, non publié, rien remplacé.`);
               throw error;
             }
+  # Après une publication sur main : redéploie la page GitHub Pages, qui affiche alors la nouvelle release.
+  # (Une release créée avec le jeton du workflow ne déclenche pas d'autres workflows : on lance donc la page explicitement.)
+  pages:
+    needs: release
+    if: ${{ always() && needs.release.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

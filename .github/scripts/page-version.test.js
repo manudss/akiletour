@@ -1,0 +1,10 @@
+const assert = require('node:assert'), fs = require('fs'), path = require('path');
+const { injecter } = require('./page-version.js');
+const page = fs.readFileSync(path.resolve(__dirname, '../../docs/index.html'), 'utf8');
+const out = injecter(page, 'v1.0.7');
+assert.ok(out.includes('<span id="version">Version 1.0.7</span>'), 'la version est injectée');
+assert.strictEqual(injecter(out, 'v1.0.8').match(/Version \d[\d.]*/g).length, 1, 'ré-injection : un seul numéro');
+assert.strictEqual(out.replace(/Version 1\.0\.7/, 'Dernière version publiée'), page, 'seul le numéro change');
+for (const mauvais of ['', 'latest', 'v1.0', '1.0.5', 'v1.0.5"><script>', undefined]) assert.throws(() => injecter(page, mauvais), /tag de release invalide/, 'tag refusé : ' + mauvais);
+assert.throws(() => injecter('<p>sans repère</p>', 'v1.0.1'), /repère/, 'page sans repère refusée');
+console.log('ok: page-version');

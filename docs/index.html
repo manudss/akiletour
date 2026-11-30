@@ -122,15 +122,5 @@ footer p{overflow-wrap:anywhere}
     <p style="margin-top:8px">Les APK et le fichier AAB sont signés avec la même clé à chaque version. Empreinte SHA-256 du certificat : 70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56</p>
   </div>
 </footer>
-<script>
-  // Affiche le numéro de la dernière release publiée. Sans réseau ou si l'API échoue, le texte « Dernière version publiée » reste, sans numéro figé.
-  fetch('https://api.github.com/repos/manudss/akiletour/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      var t = d && typeof d.tag_name === 'string' && /^v\d+(\.\d+)*$/.test(d.tag_name) ? d.tag_name.slice(1) : null;
-      if (t) document.getElementById('version').textContent = 'Version ' + t;
-    })
-    .catch(function () {});
-</script>
 </body>
 </html>
