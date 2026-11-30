@@ -2,7 +2,7 @@ name: Page de confidentialité (GitHub Pages)
 on:
   push:
     branches: [main]
-    paths: ['docs/confidentialite.html', '.github/workflows/pages.yml']
+    paths: ['docs/index.html', 'docs/confidentialite.html', 'docs/img/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,7 +19,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir site && cp docs/confidentialite.html site/confidentialite.html && cp docs/confidentialite.html site/index.html
+      # Seuls la page de présentation, la politique de confidentialité et les images sont publiés (pas docs/play-store ni docs/release.md).
+      - run: mkdir site && cp docs/index.html docs/confidentialite.html site/ && cp -r docs/img site/img
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
