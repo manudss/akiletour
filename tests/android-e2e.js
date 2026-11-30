@@ -3,6 +3,8 @@
    Partie 2 (APK déboguables v1 puis v2) : on pilote la vraie WebView par le protocole DevTools :
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
+const { versMoisDe } = require('./cal-nav.js');
+const { classer } = require('./diag-classe.js');
 // Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
 const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
@@ -25,12 +27,34 @@ const noCrash = (label, cmd) => {
   if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
   ok(!bad, label);
 };
+// Observation seule (aucune modification de l'appareil) : connexions du processus de l'appli à des fournisseurs de contenu (dont le FontsProvider de GMS), pour établir qui le sollicite et quand.
+function provDump(label) {
+  try {
+    const bloc = sh("adb shell dumpsys activity processes | awk '/\\*APP\\*|PERS\\*/{p=0} /ProcessRecord\\{[^}]*:app\\.akiletour\\//{p=1} p' | head -120 || true");
+    fs.writeFileSync('e2e-out/prov-' + label + '.txt', bloc);
+    const l = bloc.split('\n').filter(x => /conProviders|ContentProviderConnection|provider|Provider/.test(x)).map(x => x.trim()).join(' | ');
+    console.log('PROVIDERS (' + label + ') : ' + (bloc ? (l || 'aucune connexion fournisseur listée') : 'processus appli non trouvé') .slice(0, 600));
+  } catch (x) { console.log('PROVIDERS (' + label + ') : lecture impossible (' + String(x.message).split('\n')[0].slice(0, 80) + ')'); }
+}
 // Diagnostic complet quand le test cale : journal filtré (appli, ActivityManager, plantages, WebView), processus, écran au premier plan, capture.
 function diag(label) {
   const w = (f, c) => { try { fs.writeFileSync('e2e-out/' + f, sh(c)); } catch (x) { } };
   w('diag-' + label + '-logcat-appli.txt', "adb logcat -d -b all | grep -a -E 'akiletour|ActivityManager|AndroidRuntime|am_(crash|anr|proc|kill|low)|chromium|WebView|ANR|lowmemory|Force finishing|Process .* has died' | tail -400 || true");
   w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
   try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
+  provDump('echec-' + label);
+  try { gmsNote('ÉCHEC (' + label + ') état GMS : ' + gmsPids()); fs.writeFileSync('e2e-out/gms-historique.txt', gmsHisto.join('\n') + '\n'); } catch (x) { }
+  w('diag-' + label + '-crash-buffer.txt', "adb logcat -d -b crash || true");
+  w('diag-' + label + '-dropbox.txt', "adb shell dumpsys dropbox --print 2>&1 | grep -a -B2 -A40 -E 'gms|tombstone|crash|anr' | head -400 || true");
+  w('diag-' + label + '-gms-pids.txt', "(adb shell pidof com.google.android.gms; adb shell pidof com.google.android.gms.persistent; adb shell 'ls -la /data/tombstones 2>&1 | head -20'; adb shell getprop ro.build.fingerprint; adb shell 'dumpsys package com.google.android.gms | grep -E \"versionName|lastUpdateTime\"' ) 2>&1 || true");
+  w('diag-' + label + '-logcat-gms.txt', "adb logcat -d -b all | grep -a -E 'com.google.android.gms|GmsCore|DEBUG|libc|tombstone|signal [0-9]+|lowmemory|lmkd' | tail -300 || true");
+  // Journal complet (sans coupe à 400 lignes) des morts de processus, et classement de la cause : on le DIT, on ne relance rien et l'échec reste un échec.
+  try {
+    const morts = sh("adb logcat -d -b all | grep -a -E 'am_kill|am_proc_died|am_crash|am_anr|FATAL EXCEPTION|Killing [0-9]+:|has died' || true");
+    fs.writeFileSync('e2e-out/diag-' + label + '-morts-processus.txt', morts);
+    const r = classer(morts, sh('adb shell pidof app.akiletour || true') === '');
+    console.log('CLASSE de la disparition (' + label + ') : ' + r.classe + (r.preuve ? ' | ' + r.preuve.slice(0, 260) : ''));
+  } catch (x) { console.log('CLASSE de la disparition (' + label + ') : classement impossible (' + String(x.message).split('\n')[0].slice(0, 80) + ')'); }
 }
 async function cdp(soft) {
   let pid = '';
@@ -43,6 +67,7 @@ async function cdp(soft) {
     if (!sock) await sleep(1);
   }
   if (soft && sock === '') return null;
+  if (sock === '') diag('webview-absente');
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;
@@ -61,11 +86,32 @@ async function cdp(soft) {
     close: () => ws.close()
   };
 }
+// Expérience (observation + attente bornée) : avant le premier lancement de l'appli, attendre que les processus GMS aient des pid stables, et écrire tout l'historique (pid, uptime). Rien n'est modifié sur l'appareil, aucune assertion n'est changée.
+const uptimeS = () => { try { return Number(sh("adb shell cat /proc/uptime").split(' ')[0]); } catch (e) { return -1; } };
+const gmsPids = () => { try { return sh("echo $(adb shell pidof com.google.android.gms || true)/$(adb shell pidof com.google.android.gms.persistent || true)"); } catch (e) { return '?/?'; } };
+const gmsHisto = [];
+const gmsNote = m => { const l = '[uptime ' + uptimeS().toFixed(0) + ' s] ' + m; gmsHisto.push(l); console.log('GMS ' + l); };
+async function porteGms(stableS, plafondS) {
+  const t0 = Date.now(); let prec = null, depuis = Date.now(), changements = 0;
+  for (;;) {
+    const cur = gmsPids(), now = Date.now();
+    if (cur !== prec) { if (prec !== null) changements++; gmsNote('pid gms/persistent = ' + cur + (prec === null ? ' (premier relevé)' : ' (changement, était ' + prec + ')')); prec = cur; depuis = now; }
+    const vide = /^\/|\/$/.test(cur);
+    if (!vide && (now - depuis) / 1000 >= stableS) { gmsNote('QUALIFIÉ : pid stables depuis ' + stableS + ' s, ' + changements + ' changement(s) observé(s), attente totale ' + Math.round((now - t0) / 1000) + ' s ; aucune garantie de fin d\'amorçage'); break; }
+    if ((now - t0) / 1000 >= plafondS) { gmsNote('NON QUALIFIÉ : pas de stabilité ' + stableS + ' s en ' + plafondS + ' s (' + changements + ' changement(s)) ; le test continue SANS qualification'); break; }
+    await sleep(2);
+  }
+  try { fs.writeFileSync('e2e-out/gms-historique.txt', gmsHisto.join('\n') + '\n'); } catch (e) { }
+  return changements;
+}
 const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6); };
 
 (async () => {
   const apk = process.env.APK || 'build/akiletour.apk';
-  sh('adb wait-for-device'); sh('adb logcat -c');
+  sh('adb wait-for-device');
+  await porteGms(60, 180);
+  gmsNote('premier lancement de l\'appli (installation puis start)');
+  sh('adb logcat -c');
   sh(`adb install -r ${apk}`); ok(true, 'installation de l\'APK de version');
   await start();
   ok(/app\.akiletour/.test(top()), 'écran de l\'appli au premier plan');
@@ -139,6 +185,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
       if (c) { if (a > 1) note('WebView pilotable seulement à la tentative ' + a + ' (lenteur de l\'émulateur)'); return; }
       try { sh('adb shell am force-stop app.akiletour'); } catch (e) { } await sleep(2);
     }
+    diag('webview-3-lancements');
     ok(false, 'WebView pilotable après 3 lancements');
   };
 
@@ -236,6 +283,8 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   const addD = (d, n) => c.ev(`AkLogic.addDays(${JSON.stringify(d)}, ${n})`);
   const existingBefore = await stateF();
   const evClick = sel => c.ev(`(function(){var e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true})()`);
+  provDump('avant-calendrier');
+  gmsNote('état GMS avant le calendrier : ' + gmsPids());
   /* F1. Création en mode dates par l'interface */
   await c.ev("document.querySelector('[data-act=back]') && document.querySelector('[data-act=back]').click(), 1"); await sleep(1);
   await clickSel('[data-act=new]'); await sleep(1);
@@ -299,12 +348,14 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     const today2 = await todayF();
     ok(today2 !== today, 'l\'horloge de l\'appli a changé de jour (' + today + ' puis ' + today2 + ')');
     const mid = await addD(today, 1);
-    const toward = async d => { for (let i = 0; i < 3 && (await cellNow(d)) === 'absent'; i++) { await evClick('[data-act=mprev]'); await sleep(0.4); } };
+    const toward = d => versMoisDe(d, { cell: cellNow, prev: () => evClick('[data-act=mprev]'), wait: sleep });
     const back = async () => { await evClick('[data-act=mtoday]'); await sleep(0.4); };
     await toward(mid);
     ok(/missed/.test(await cellNow(mid)) && !/open/.test(await cellNow(mid)), 'jour sauté : case fermée et grisée');
     await clickDay(mid); await sleep(1);
     ok((await stateF()).tours.find(t => t.name === 'Cal e2e').opened[1] === undefined && await c.ev("!document.getElementById('bigcase')"), 'jour sauté : impossible à ouvrir après coup');
+    /* La grille n'affiche que le mois de la vue : en fin de mois, le jour d'origine est dans le mois précédent. */
+    await toward(today);
     ok(/open/.test(await cellNow(today)), 'ancien jour toujours ouvert');
     await back();
     ok(/ next/.test(await cellNow(today2)), 'nouveau jour ouvrable');

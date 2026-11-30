@@ -1,0 +1,35 @@
+== pidof
+== premier plan
+      topResumedActivity=ActivityRecord{6c85b2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+  ResumedActivity: ActivityRecord{6c85b2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+  mFocusedApp=ActivityRecord{6c85b2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+== meminfo
+Applications Memory Usage (in Kilobytes):
+Uptime: 211664 Realtime: 211664
+
+** MEMINFO in pid 1812 [com.google.android.googlequicksearchbox:search] **
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    31768                          51572
+         Native Heap:    26360                          27772
+                Code:    28912                         249332
+               Stack:     1768                           1796
+            Graphics:        0                              0
+       Private Other:    14124
+              System:    44182
+             Unknown:                                   17152
+ 
+           TOTAL PSS:   147114            TOTAL RSS:   347624       TOTAL SWAP PSS:     2833
+ 
+ Objects
+               Views:       86         ViewRootImpl:        1
+         AppContexts:       32           Activities:        2
+              Assets:       31        AssetManagers:        0
+       Local Binders:      174        Proxy Binders:      153
+       Parcel memory:       31         Parcel count:      110
+== paquet
+    versionCode=900002 minSdk=24 targetSdk=36
+    versionName=e2e-2
+    lastUpdateTime=2026-11-30 07:35:16
