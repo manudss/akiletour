@@ -3,6 +3,7 @@
    Partie 2 (APK déboguables v1 puis v2) : on pilote la vraie WebView par le protocole DevTools :
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
+const { versMoisDe } = require('./cal-nav.js');
 // Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
 const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
@@ -299,12 +300,14 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
     const today2 = await todayF();
     ok(today2 !== today, 'l\'horloge de l\'appli a changé de jour (' + today + ' puis ' + today2 + ')');
     const mid = await addD(today, 1);
-    const toward = async d => { for (let i = 0; i < 3 && (await cellNow(d)) === 'absent'; i++) { await evClick('[data-act=mprev]'); await sleep(0.4); } };
+    const toward = d => versMoisDe(d, { cell: cellNow, prev: () => evClick('[data-act=mprev]'), wait: sleep });
     const back = async () => { await evClick('[data-act=mtoday]'); await sleep(0.4); };
     await toward(mid);
     ok(/missed/.test(await cellNow(mid)) && !/open/.test(await cellNow(mid)), 'jour sauté : case fermée et grisée');
     await clickDay(mid); await sleep(1);
     ok((await stateF()).tours.find(t => t.name === 'Cal e2e').opened[1] === undefined && await c.ev("!document.getElementById('bigcase')"), 'jour sauté : impossible à ouvrir après coup');
+    /* La grille n'affiche que le mois de la vue : en fin de mois, le jour d'origine est dans le mois précédent. */
+    await toward(today);
     ok(/open/.test(await cellNow(today)), 'ancien jour toujours ouvert');
     await back();
     ok(/ next/.test(await cellNow(today2)), 'nouveau jour ouvrable');
