@@ -11,6 +11,8 @@ const ext = [...html.matchAll(/href="(https?:[^"]+)"/g)].map(m => m[1]);
 ok(ext.length > 0 && ext.every(u => u.startsWith('https://github.com/manudss/akiletour')), 'liens externes : seulement le dépôt akiletour (' + ext.length + ')');
 // Pas de fonction non livrée présentée comme faite.
 ok(!/synchro|firebase|calendrier par dates/i.test(html), 'aucune fonction non livrée (synchro, Firebase, calendrier par dates) dans la page');
+// Pas de numéro de version figé dans le HTML (il deviendrait faux à la prochaine release) : il vient de la dernière release.
+ok(!/Version\s+\d/.test(html) && /releases\/latest/.test(html), 'aucun numéro de version écrit en dur dans la page');
 // Alt de chaque image.
 ok([...html.matchAll(/<img [^>]*>/g)].every(m => /alt="[^"]+"/.test(m[0])), 'chaque image a un texte alternatif');
 (async () => {
