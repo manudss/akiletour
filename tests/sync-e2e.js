@@ -368,9 +368,14 @@ async function diag() {
   await clic(cB, CASE(2), 'case 3 (B, hors ligne)');
   await attend(cB, `${corps}.includes('Valider ce tour')`, 'case 3 ouverte chez B (hors ligne)');
   await clic(cB, clicSel('[data-act="valid"]'), 'Valider ce tour (B, hors ligne)');
+  await attend(cB, `${corps}.includes('synchronisé au retour du réseau')`, 'toast « synchronise au retour du reseau » visible', 120);
+  ok(true, 'hors ligne : le message « synchronise au retour du reseau » est visible (signal utilisateur)');
   await attend(cB, `${NBHIST} === 3`, 'tour valide localement chez B (ecriture en file)', 120);
   ok(true, 'hors ligne : B valide localement, sans plantage ni blocage (transaction en echec, ecriture mise en file)');
-  ok((await cB.ev(`(window.__akApp.getState().tours[0].history[2]||{}).syncAttente === true`)) === true, 'hors ligne : le tour est marque en attente de synchronisation chez B (visible dans l\'etat)');
+  /* Le drapeau interne syncAttente n est PAS asserte : l echo de la propre ecriture en file
+     (instantane compense en latence) remplace aussitot l entree par la copie synchronisee,
+     par conception. La preuve durable du passage en file est dans le journal espion. */
+  ok((await cB.ev(`(window.__synclog||[]).some(function(e){ return e.k === 'res' && e.j.indexOf('"file":true') >= 0; })`)) === true, 'hors ligne : l\'ecriture est passee par la file hors ligne (journal espion, file:true)');
   await sleep(15);
   ok((await cA.ev(NBHIST)) === 2, 'hors ligne : A ne recoit rien tant que le reseau est coupe (15 s d\'observation)');
   sh('adb shell svc wifi enable; adb shell svc data enable');
