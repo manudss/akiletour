@@ -101,13 +101,14 @@ async function clic(c, expr, nom) {
 const avantPlan = pkg => { sh('adb shell monkey -p ' + pkg + ' -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true'); };
 /* Espion de synchro : enveloppe __syncRes/__syncEvt du document courant (après chargement de
    sync.js) et journalise réponses et événements du pont. Sans effet sur le comportement. */
-const instrumenter = c => c.evDouce(`(function(){
+let jetonBanc = 0; const jetonsAttendus = {};
+const instrumenter = (c, nom) => { const j = (nom || '?') + '#' + (++jetonBanc); if (nom) jetonsAttendus[nom] = j; return c.evDouce(`window.__bancJeton = ${JSON.stringify(j)}; (function(){
   window.__synclog = window.__synclog || [];
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
   if (window.AkSync && AkSync.valider && !AkSync.valider.__espion) { var v = AkSync.valider; AkSync.valider = function(t, rr){ cap('app', 'valider n=' + (rr && rr.n)); return v.apply(this, arguments); }; AkSync.valider.__espion = true; }
   if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
-  return true; })()`, 8);
+  return true; })()`, 8); };
 
 /* Reconnecte le pilotage d'une appli si son WebView a ete gelee ou tuee en arriere-plan. */
 /* Toute relance effective est comptee : si elle survient dans une fenetre de preuve
@@ -160,6 +161,7 @@ async function diag() {
     try { const t = await cli.evDouce(`document.body.innerText`, 10); console.log('diag ' + nom + ' : ' + JSON.stringify(String(t === undefined ? '<muet>' : t).slice(0, 800))); } catch (e) { console.log('diag ' + nom + ' illisible'); }
     try { const l = await cli.evDouce(`JSON.stringify((window.__synclog||[]).slice(-14))`, 8); console.log('diag ' + nom + ' synclog : ' + String(l === undefined ? '<muet>' : l).slice(0, 2400)); } catch (e) { }
     try { const s = await cli.evDouce(`(function(){var t=(window.__akApp&&__akApp.getState().tours||[])[0]||{};return JSON.stringify({hist:t.history,opened:t.opened,sync:t.sync,actif:!!(window.AkSync&&AkSync.actif&&AkSync.actif())})})()`, 8); console.log('diag ' + nom + ' etat : ' + String(s === undefined ? '<muet>' : s).slice(0, 1600)); } catch (e) { }
+    try { const j = await cli.evDouce(`window.__bancJeton || '<absent>'`, 8); console.log('diag ' + nom + ' jeton page : attendu ' + (jetonsAttendus[nom] || '?') + ', lu ' + j + (j === jetonsAttendus[nom] ? ' (meme page)' : ' (PAGE RENOUVELEE : espion perdu, evenements non journalises possibles)')); } catch (e) { }
   }
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
   try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|firestore|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
@@ -202,7 +204,7 @@ async function diag() {
   /* ---- A : creation guidee du groupe ---- */
   avantPlan(PKGA); await sleep(2);
   cA = await cdpPour(PKGA, 9222, true);
-  await instrumenter(cA);
+  await instrumenter(cA, 'A');
   await attend(cA, `${corps}.includes('Taches')`, 'roue « Taches » visible');
   ok(true, 'A : roue locale « Taches » affichee');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
@@ -240,7 +242,7 @@ async function diag() {
   /* ---- B : rejoint avec le bloc, A restant ouvert ---- */
   avantPlan(PKGB); await sleep(2);
   cB = await cdpPour(PKGB, 9223, true);
-  await instrumenter(cB);
+  await instrumenter(cB, 'B');
   await clic(cB, clicSel('[data-act="sync"]'), 'Synchronisation (B)');
   await attend(cB, `${corps}.includes('Rejoindre')`, 'ecran synchro (B)');
   await clic(cB, clicSel('[data-act="syrejoindre"]'), 'Rejoindre un groupe');
@@ -260,7 +262,7 @@ async function diag() {
   /* ---- A : le nouveau membre apparait (actualisation prevue), partage de la roue ---- */
   const relF1 = relances;
   cA = await vivant(cA, PKGA, 9222);
-  await instrumenter(cA);
+  await instrumenter(cA, 'A');
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');
@@ -289,7 +291,7 @@ async function diag() {
   /* ---- Conflit : A et B ouvrent la MEME case et valident en meme temps ---- */
   const relF2 = relances;
   cA = await vivant(cA, PKGA, 9222);
-  await instrumenter(cA);
+  await instrumenter(cA, 'A');
   await aller(cA, 'cal', (await cA.ev(`window.__akApp.getState().tours[0].id`)));
   await attend(cA, `!!document.querySelector('.case[data-i="0"]')`, 'calendrier A');
   await clic(cA, CASE(0), 'case 1 (A)');
@@ -401,7 +403,7 @@ async function diag() {
   try { cB.close(); } catch (e) { }
   avantPlan(PKGB); await sleep(8);
   cB = await cdpPour(PKGB, 9223, true);
-  await instrumenter(cB);
+  await instrumenter(cB, 'B');
   ok((await cB.ev(NBHIST)) === 3, 'hors ligne : le tour mis en file est conserve localement apres la mort du processus (reseau toujours coupe)');
   ok((await cB.ev(`(window.__akApp.getState().tours[0].history[2]||{}).syncAttente === true`)) === true, 'hors ligne : le marqueur d\'attente survit a la mort du processus (file persistee)');
   await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
@@ -447,7 +449,7 @@ async function diag() {
   try { cB.close(); } catch (e) { }
   avantPlan(PKGB); await sleep(8);
   cB = await cdpPour(PKGB, 9223, true);
-  await instrumenter(cB);
+  await instrumenter(cB, 'B');
   ok((await cB.ev(`window.AkSync && AkSync.actif ? AkSync.actif() : false`)) === true, 'reprise : synchro reactivee d\'elle-meme apres la mort du processus (configuration conservee)');
   const uidB3 = await cB.ev(`window.AkSync && AkSync.uid ? AkSync.uid() : ''`);
   console.log('preuve uid B apres reprise : ' + uidB3);
@@ -465,7 +467,7 @@ async function diag() {
   /* ---- Revocation : A (organisateur) retire B du groupe ---- */
   const relF3 = relances;
   cA = await vivant(cA, PKGA, 9222);
-  await instrumenter(cA);
+  await instrumenter(cA, 'A');
   await aller(cA, 'home');
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await clic(cA, clicSel('[data-act="symembres"]'), 'Actualiser les membres');

@@ -44,6 +44,9 @@ public class SyncBridge {
     public void setEmetteur(Emetteur e) { emetteur = e; }
 
     private final Map<String, ListenerRegistration> ecoutes = new HashMap<>();
+    /* Vrai uniquement quand la synchro vise l'émulateur de test (données fictives) :
+       la journalisation verbeuse ne doit jamais se retrouver dans une version livrée. */
+    private boolean modeEssai;
 
     public SyncBridge(Context c) { ctx = c.getApplicationContext(); }
 
@@ -56,9 +59,9 @@ public class SyncBridge {
         FirebaseApp a = app();
         if (a == null) return null;
         FirebaseFirestore f = FirebaseFirestore.getInstance(a);
-        /* Journalisation SDK activée : le banc e2e lit logcat pour diagnoster
-           les reprises hors ligne (Watch/Write streams, rejouement de la file). */
-        try { f.setLoggingEnabled(true); } catch (Exception ignored) { }
+        /* Journalisation SDK réservée au mode essai (émulateur, données fictives) :
+           jamais dans une version livrée. */
+        if (modeEssai) { try { f.setLoggingEnabled(true); } catch (Exception ignored) { } }
         return f;
     }
     private FirebaseAuth auth() { FirebaseApp a = app(); return a == null ? null : FirebaseAuth.getInstance(a); }
@@ -89,6 +92,7 @@ public class SyncBridge {
                 if (!emu.isEmpty()) {
                     FirebaseAuth.getInstance(fa).useEmulator(emu, 19099);
                     FirebaseFirestore.getInstance(fa).useEmulator(emu, 18080);
+                    modeEssai = true;
                 }
             }
             return "{\"ok\":true}";
@@ -478,6 +482,13 @@ public class SyncBridge {
 
     /* ---------- Écoutes en direct ---------- */
 
+    /* Code d'erreur d'écoute sans donnée : PERMISSION_DENIED, UNAVAILABLE, classe... */
+    private static String codeEcoute(Exception err) {
+        if (err == null) return "snapshot nul";
+        if (err instanceof FirebaseFirestoreException) return ((FirebaseFirestoreException) err).getCode().name();
+        return err.getClass().getSimpleName();
+    }
+
     private String demarrerEcoute(String cle, ListenerRegistration r) {
         synchronized (ecoutes) {
             ListenerRegistration ancien = ecoutes.get(cle);
@@ -491,7 +502,7 @@ public class SyncBridge {
     private String ecouterPartages(FirebaseFirestore f, String gid) {
         ListenerRegistration r = groupe(f, gid).collection("membres").document(uid()).collection("partages")
             .addSnapshotListener((snap, err) -> {
-                if (err != null || snap == null) { Log.i("akiletour", "ecouterPartages : erreur d'ecoute " + (err == null ? "snapshot nul" : err)); return; }
+                if (err != null || snap == null) { Log.i("akiletour", "ecouterPartages : erreur d'ecoute " + codeEcoute(err)); return; }
                 JSONArray ids = new JSONArray();
                 for (DocumentSnapshot d : snap.getDocuments()) ids.put(d.getId());
                 try { evenement(new JSONObject().put("type", "partages").put("roues", ids).toString()); } catch (Exception ignored) { }
@@ -503,7 +514,7 @@ public class SyncBridge {
         final String rid = p.optString("roue");
         ListenerRegistration r = groupe(f, gid).collection("roues").document(rid)
             .addSnapshotListener((snap, err) -> {
-                if (err != null || snap == null) { Log.i("akiletour", "ecouterRoue " + rid + " : erreur d'ecoute " + (err == null ? "snapshot nul" : err)); return; }
+                if (err != null || snap == null) { Log.i("akiletour", "ecouterRoue : erreur d'ecoute " + codeEcoute(err)); return; }
                 try {
                     JSONObject o = new JSONObject().put("type", "roue").put("roue", rid).put("existe", snap.exists());
                     if (snap.exists()) {
@@ -527,7 +538,8 @@ public class SyncBridge {
         ListenerRegistration r = groupe(f, gid).collection("roues").document(rid).collection("tours")
             .addSnapshotListener(MetadataChanges.INCLUDE, (snap, err) -> {
                 if (err != null || snap == null) {
-                    Log.i("akiletour", "ecouterTours " + rid + " : erreur d'ecoute " + (err == null ? "snapshot nul" : err));
+                    /* Erreur toujours visible, code seulement : pas de donnée dans les journaux. */
+                    Log.i("akiletour", "ecouterTours : erreur d'ecoute " + codeEcoute(err));
                     return;
                 }
                 try {
@@ -542,10 +554,10 @@ public class SyncBridge {
                         o.put("options", opts == null ? JSONObject.NULL : new JSONObject((Map<String, Object>) opts));
                         arr.put(o);
                     }
-                    Log.i("akiletour", "ecouterTours " + rid + " : " + snap.getDocuments().size() + " tour(s) [" + sb.toString().trim()
+                    if (modeEssai) Log.i("akiletour", "ecouterTours : " + snap.getDocuments().size() + " tour(s) [" + sb.toString().trim()
                         + "] cache=" + snap.getMetadata().isFromCache() + " attente=" + snap.getMetadata().hasPendingWrites());
                     evenement(new JSONObject().put("type", "tours").put("roue", rid).put("tours", arr).toString());
-                } catch (Exception e) { Log.i("akiletour", "ecouterTours " + rid + " : exception " + e); }
+                } catch (Exception e) { Log.i("akiletour", "ecouterTours : exception " + e.getClass().getSimpleName()); }
             });
         return demarrerEcoute("tours:" + rid, r);
     }
