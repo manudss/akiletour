@@ -10,11 +10,18 @@ const note = m => console.log('non vérifié: ' + m);
 fs.mkdirSync('e2e-out', { recursive: true });
 const top = () => sh("adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity' || true");
 
+/* Un plantage n'est imputable a l'appli que si l'attribution est exacte : la ligne
+   Process: qui suit FATAL EXCEPTION nomme le paquet (et le PID). Un crash d'un AUTRE
+   processus (GMS Core, systeme) est conserve en diagnostic, sans faire echouer. */
 const noCrash = (label, cmd) => {
   const log = sh(cmd || 'adb logcat -d -b crash -s AndroidRuntime:E || true');
-  const bad = /FATAL EXCEPTION/.test(log);
-  if (bad) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + log.split('\n').slice(0, 14).join('\n')); }
-  ok(!bad, label);
+  const fatals = log.match(/FATAL EXCEPTION[\s\S]*?(?=FATAL EXCEPTION|$)/g) || [];
+  const notrePkg = /^Process: app\.akiletour(\.b)?, PID: \d+$/m;
+  const notres = fatals.filter(f => notrePkg.test(f));
+  const autres = fatals.filter(f => !notrePkg.test(f));
+  if (autres.length) console.log('note: plantages d\'AUTRES processus (diagnostic, non imputes a l\'appli) :\n' + autres.map(f => f.split('\n').slice(0, 3).join('\n')).join('\n---\n'));
+  if (notres.length) { fs.writeFileSync('e2e-out/plantage-' + label.replace(/\W+/g, '-') + '.txt', log); console.log('journal de plantage (début) :\n' + notres.join('\n').split('\n').slice(0, 14).join('\n')); }
+  ok(notres.length === 0, label);
 };
 async function cdp(soft) {
   let pid = '';
