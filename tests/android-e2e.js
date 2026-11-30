@@ -4,6 +4,7 @@
    données créées, mise à jour par-dessus, données conservées, pont copier/partager, clavier réel. */
 const { execSync } = require('child_process'), fs = require('fs');
 const { versMoisDe } = require('./cal-nav.js');
+const { classer } = require('./diag-classe.js');
 // Délais partout : sur l'API 36 un adb, une requête DevTools ou une WebSocket peut ne jamais répondre. Sans délai, le job reste bloqué jusqu'à sa coupure sans message.
 const sh = c => execSync(c, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000 }).trim();
 const arret = m => { console.error('ECHEC: ' + m); process.exit(1); };
@@ -32,6 +33,13 @@ function diag(label) {
   w('diag-' + label + '-logcat-appli.txt', "adb logcat -d -b all | grep -a -E 'akiletour|ActivityManager|AndroidRuntime|am_(crash|anr|proc|kill|low)|chromium|WebView|ANR|lowmemory|Force finishing|Process .* has died' | tail -400 || true");
   w('diag-' + label + '-etat.txt', "(echo '== pidof'; adb shell pidof app.akiletour; echo '== premier plan'; adb shell dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity|mFocusedApp'; echo '== meminfo'; adb shell dumpsys meminfo -s | head -25; echo '== paquet'; adb shell dumpsys package app.akiletour | grep -E 'versionName|versionCode|lastUpdateTime') 2>&1 || true");
   try { sh('adb exec-out screencap -p > e2e-out/diag-' + label + '-ecran.png || true'); } catch (x) { }
+  // Journal complet (sans coupe à 400 lignes) des morts de processus, et classement de la cause : on le DIT, on ne relance rien et l'échec reste un échec.
+  try {
+    const morts = sh("adb logcat -d -b all | grep -a -E 'am_kill|am_proc_died|am_crash|am_anr|FATAL EXCEPTION|Killing [0-9]+:|has died' || true");
+    fs.writeFileSync('e2e-out/diag-' + label + '-morts-processus.txt', morts);
+    const r = classer(morts, sh('adb shell pidof app.akiletour || true') === '');
+    console.log('CLASSE de la disparition (' + label + ') : ' + r.classe + (r.preuve ? ' | ' + r.preuve.slice(0, 260) : ''));
+  } catch (x) { console.log('CLASSE de la disparition (' + label + ') : classement impossible (' + String(x.message).split('\n')[0].slice(0, 80) + ')'); }
 }
 async function cdp(soft) {
   let pid = '';
@@ -44,6 +52,7 @@ async function cdp(soft) {
     if (!sock) await sleep(1);
   }
   if (soft && sock === '') return null;
+  if (sock === '') diag('webview-absente');
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;
@@ -140,6 +149,7 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
       if (c) { if (a > 1) note('WebView pilotable seulement à la tentative ' + a + ' (lenteur de l\'émulateur)'); return; }
       try { sh('adb shell am force-stop app.akiletour'); } catch (e) { } await sleep(2);
     }
+    diag('webview-3-lancements');
     ok(false, 'WebView pilotable après 3 lancements');
   };
 

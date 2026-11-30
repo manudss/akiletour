@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test tests/logic.test.js && node tests/ui.test.js",
     "test:logic": "node --test tests/logic.test.js",
-    "test:ui": "node tests/ui.test.js && node tests/cal.test.js && node tests/cal-mois.test.js && node tests/ordre.test.js && node tests/ident.test.js && node tests/volet-shots.js",
+    "test:ui": "node tests/ui.test.js && node tests/cal.test.js && node tests/cal-mois.test.js && node tests/diag-classe.test.js && node tests/ordre.test.js && node tests/ident.test.js && node tests/volet-shots.js",
     "test:page": "node tests/page.test.js",
     "build:apk": "bash scripts/build-apk.sh"
   },

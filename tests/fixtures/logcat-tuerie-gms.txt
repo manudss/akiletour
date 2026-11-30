@@ -1,0 +1,400 @@
+11-30 07:35:41.436   524  1892 I wm_task_removed: [14,14,0,removeChild, last child = ActivityRecord{11b7cc2 u0 app.akiletour/.MainActivity t-1 f}} in Task{87505ca #14 type=standard A=10194:app.akiletour}]
+11-30 07:35:41.496   524   543 V WindowManager: Sent Transition #19 createdAt=11-30 07:35:41.426 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=14 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=null topActivity=null origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=0 lastActiveTime=142504 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{10c12fb Task{87505ca #14 type=standard A=10194:app.akiletour}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=null launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:35:41.498   524   760 W system_server: Long monitor contention with owner binder:524_12 (1892) at void com.android.server.am.OomAdjuster.updateOomAdjLocked(int)(OomAdjuster.java:570) waiters=2 in void com.android.server.am.ActivityManagerService$LocalService.notifyNetworkPolicyRulesUpdated(int, long) for 115ms
+11-30 07:35:41.498   524   760 I dvm_lock_sample: [system_server,1,NetworkPolicy.uid,115,ActivityManagerService.java,17733,void com.android.server.am.ActivityManagerService$LocalService.notifyNetworkPolicyRulesUpdated(int, long),OomAdjuster.java,570,void com.android.server.am.OomAdjuster.updateOomAdjLocked(int),23]
+11-30 07:35:41.498   524  2201 W system_server: Long monitor contention with owner binder:524_12 (1892) at void com.android.server.am.OomAdjuster.updateOomAdjLocked(int)(OomAdjuster.java:570) waiters=3 in int com.android.server.am.ActivityManagerService.getUidState(int) for 102ms
+11-30 07:35:41.498   524  2201 I dvm_lock_sample: [system_server,1,binder:524_15,102,ActivityManagerService.java,5662,int com.android.server.am.ActivityManagerService.getUidState(int),OomAdjuster.java,570,void com.android.server.am.OomAdjuster.updateOomAdjLocked(int),20]
+11-30 07:35:41.515   524   546 I dvm_lock_sample: [system_server,1,android.display,100,ActivityManagerService.java,17703,void com.android.server.am.ActivityManagerService$LocalService.setHasOverlayUi(int, boolean),,0,null,20]
+11-30 07:35:41.515   524   546 W ActivityManager: setHasOverlayUi called on unknown pid: 5981
+11-30 07:35:41.516   524  2002 I dvm_lock_sample: [system_server,1,binder:524_13,86,ActivityManagerService.java,15321,int com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(android.app.IApplicationThread, java.lang.String, android.content.Intent, java.lang.String, android.content.IIntentReceiver, int, java.lang.String, android.os.Bundle, java.lang.String[], java.lang.String[], java.lang.String[], int, android.os.Bundle, boolean, boolean, int),,0,null,17]
+11-30 07:35:41.604   524  2355 V ActivityManager: Got obituary of 5981:app.akiletour
+11-30 07:35:41.610   524  3021 I am_proc_died: [0,6014,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,10]
+11-30 07:35:41.650   524  1733 I dvm_lock_sample: [system_server,1,binder:524_E,34,ActivityManagerService.java,13986,android.content.Intent com.android.server.am.ActivityManagerService.registerReceiverWithFeature(android.app.IApplicationThread, java.lang.String, java.lang.String, java.lang.String, android.content.IIntentReceiver, android.content.IntentFilter, java.lang.String, int, int),,0,null,6]
+11-30 07:35:41.778   524   524 I notification_cancel_all: [1000,524,app.akiletour,0,0,0,5,NULL]
+11-30 07:35:41.809   524  2201 I dvm_lock_sample: [system_server,1,binder:524_15,231,ActivityManagerService.java,13403,int com.android.server.am.ActivityManagerService.bindServiceInstance(android.app.IApplicationThread, android.os.IBinder, android.content.Intent, java.lang.String, android.app.IServiceConnection, long, java.lang.String, boolean, int, java.lang.String, android.app.IApplicationThread, java.lang.String, int),,0,null,46]
+11-30 07:35:41.851  1059  1059 D CarrierSvcBindHelper: onHandleForceStop: [app.akiletour]
+11-30 07:35:41.861   524  2002 I wm_create_activity: [0,156520983,15,app.akiletour/.MainActivity,NULL,NULL,NULL,268435456]
+11-30 07:35:41.924   843   877 V WindowManagerShell: Transition requested: android.os.BinderProxy@cdd64e6 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=1 lastActiveTime=150882 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@ee63a27} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{ee8d4d4 app.akiletour.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:35:41.932   524  2002 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.akiletour/.MainActivity} with LAUNCH_MULTIPLE from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+11-30 07:35:41.964   524   555 I am_proc_start: [0,6388,10194,app.akiletour,next-top-activity,{app.akiletour/app.akiletour.MainActivity}]
+11-30 07:35:41.967   524   555 I ActivityManager: Start proc 6388:app.akiletour/u0a194 for next-top-activity {app.akiletour/app.akiletour.MainActivity}
+11-30 07:35:41.970  6388  6388 I app.akiletour: Late-enabling -Xcheck:jni
+11-30 07:35:41.991   524   555 W ActivityManager: Slow operation: 59ms so far, now at startProcess: done updating pids map
+11-30 07:35:42.044  6388  6388 I app.akiletour: Using CollectorTypeCC GC.
+11-30 07:35:42.045  6388  6388 W app.akiletour: Unexpected CPU variant for x86: x86_64.
+11-30 07:35:42.045  6388  6388 W app.akiletour: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+11-30 07:35:42.062   524  1733 D CoreBackPreview: Window{1eca7f6 u0 Splash Screen app.akiletour}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d790ada, mPriority=0, mIsAnimationCallback=false}
+11-30 07:35:42.142   524   543 V WindowManager: Sent Transition #20 createdAt=11-30 07:35:41.829 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=1 lastActiveTime=150882 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{dbab96b Task{1261622 #15 type=standard A=10194:app.akiletour}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{c1bcc8 app.akiletour.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:35:42.142   524   543 V WindowManager:     info={id=20 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{dbab96b Task{1261622 #15 type=standard A=10194:app.akiletour}}} m=OPEN f=NONE leash=Surface(name=Task=15)/@0xa880be5 sb=Rect(0, 0 - 320, 640) eb=Rect(0, 0 - 320, 640) d=0},{WCT{RemoteToken{e39b95e Task{d7a6905 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0x3b6588c sb=Rect(0, 0 - 320, 640) eb=Rect(0, 0 - 320, 640) d=0}]}
+11-30 07:35:42.215   524   926 I am_proc_bound: [0,6388,app.akiletour]
+11-30 07:35:42.221   524   926 I wm_restart_activity: [0,156520983,15,app.akiletour/.MainActivity]
+11-30 07:35:42.222   524   926 I wm_set_resumed_activity: [0,app.akiletour/.MainActivity,minimalResumeActivityLocked - onActivityStateChanged]
+11-30 07:35:42.240  6388  6388 W ziparchive: Unable to open '/data/app/~~GBQpzeWTa4Xj6RaMWLcpdw==/app.akiletour-hNSN32VyAB6tnbqfUxrL-A==/base.dm': No such file or directory
+11-30 07:35:42.240  6388  6388 W ziparchive: Unable to open '/data/app/~~GBQpzeWTa4Xj6RaMWLcpdw==/app.akiletour-hNSN32VyAB6tnbqfUxrL-A==/base.dm': No such file or directory
+11-30 07:35:42.242  6388  6388 D nativeloader: Configuring clns-6 for other apk /data/app/~~GBQpzeWTa4Xj6RaMWLcpdw==/app.akiletour-hNSN32VyAB6tnbqfUxrL-A==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~GBQpzeWTa4Xj6RaMWLcpdw==/app.akiletour-hNSN32VyAB6tnbqfUxrL-A==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.akiletour
+11-30 07:35:42.315  6388  6388 V GraphicsEnvironment: ANGLE GameManagerService for app.akiletour: false
+11-30 07:35:42.316  6388  6388 V GraphicsEnvironment: app.akiletour is not listed in per-application setting
+11-30 07:35:42.331   524  2201 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10194. pid: 6388
+11-30 07:35:42.333   132   132 I lowmemorykiller: lmkd data connection established
+11-30 07:35:42.380   132   132 I lowmemorykiller: Using psi monitors for memory pressure detection
+11-30 07:35:42.380   132   132 I lowmemorykiller: Properties reinitilized
+11-30 07:35:42.380  6408  6408 I lowmemorykiller: lmkd updated properties successfully
+11-30 07:35:42.380   132   132 I lowmemorykiller: lmkd data connection dropped
+11-30 07:35:42.380   132   132 I lowmemorykiller: closing lmkd data connection
+11-30 07:35:42.422  6388  6388 I WebViewFactory: Loading com.google.android.webview version 113.0.5672.136 (code 567263637)
+11-30 07:35:42.428  6388  6388 W app.akiletour: Entry not found
+11-30 07:35:42.429  6388  6388 D nativeloader: Configuring clns-7 for other apk /data/app/~~YBuKZn5-0Xq4Oen1qPe9Fg==/com.google.android.trichromelibrary_567263637-zDR9z8GbB9aut5ysgOiMxw==/TrichromeLibrary.apk. target_sdk_version=34, uses_libraries=ALL, library_path=/data/app/~~YYkUytXdEYmkD0W8R4yIdA==/com.google.android.webview-BM20WeaqlM4N7UC77YYpTg==/lib/x86_64:/data/app/~~YYkUytXdEYmkD0W8R4yIdA==/com.google.android.webview-BM20WeaqlM4N7UC77YYpTg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~YBuKZn5-0Xq4Oen1qPe9Fg==/com.google.android.trichromelibrary_567263637-zDR9z8GbB9aut5ysgOiMxw==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+11-30 07:35:42.433  6388  6388 D nativeloader: Configuring clns-8 for other apk /data/app/~~YYkUytXdEYmkD0W8R4yIdA==/com.google.android.webview-BM20WeaqlM4N7UC77YYpTg==/WebViewGoogle.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~YYkUytXdEYmkD0W8R4yIdA==/com.google.android.webview-BM20WeaqlM4N7UC77YYpTg==/lib/x86_64:/data/app/~~YYkUytXdEYmkD0W8R4yIdA==/com.google.android.webview-BM20WeaqlM4N7UC77YYpTg==/WebViewGoogle.apk!/lib/x86_64:/data/app/~~YBuKZn5-0Xq4Oen1qPe9Fg==/com.google.android.trichromelibrary_567263637-zDR9z8GbB9aut5ysgOiMxw==/TrichromeLibrary.apk!/lib/x86_64, permitted_path=/data:/mnt/expand
+11-30 07:35:42.435   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b444acf com.android.cts.priv.ctsshim/10174} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{5f91c5c com.google.android.youtube/10139} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b9e4c60 com.android.internal.display.cutout.emulation.corner/10025} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{febf519 com.android.internal.display.cutout.emulation.double/10048} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{99a3002 com.google.android.googlequicksearchbox/10132} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c50103a com.google.android.onetimeinitializer/10127} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9e4c4eb com.google.android.ext.shared/10100} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3dc9d5 com.android.internal.systemui.navbar.gestural_wide_back/10007} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{329a248 com.android.virtualmachine.res/10187} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3dc38e1 com.google.android.federatedcompute/10185} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{fed4778 com.android.managedprovisioning.auto_generated_rro_product__/10024} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{29e2e51 com.android.carrierconfig.auto_generated_rro_vendor__/10078} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{31c96b6 com.android.systemui.emulation.pixel_3_xl/10031} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{fdbcfb7 com.android.systemui.emulation.pixel_4_xl/10059} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{86b6324 com.android.systemui.emulation.pixel_fold/10009} BLOCKED
+11-30 07:35:42.436   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{fc65e8d com.android.simappdialog.auto_generated_rro_product__/10032} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{d1ef606 com.android.htmlviewer/10115} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3c8c4c7 com.google.android.health.connect.backuprestore/10179} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{68d8d90 com.android.systemui.auto_generated_rro_product__/10030} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3911935 com.google.android.apps.messaging/10130} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{15a9af4 com.google.android.soundpicker/10136} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c5efeaf com.google.android.marvin.talkbackoverlay/10077} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b82821d com.google.android.configupdater/10129} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{4c5d245 com.android.internal.emulation.pixel_3a_xl/10044} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{4a9bd9a com.android.internal.emulation.pixel_6_pro/10018} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{326d6cb com.android.internal.emulation.pixel_7_pro/10004} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{8fd7ea8 com.android.internal.emulation.pixel_8_pro/10058} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e764dc1 com.android.internal.emulation.pixel_3a/10053} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{8561966 com.android.internal.emulation.pixel_4a/10011} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{34a14a7 com.android.internal.emulation.pixel_6a/10023} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{8ffdd54 com.android.internal.emulation.pixel_7a/10033} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{d5904fd com.google.android.overlay.googlewebview/10049} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9a46c92 com.google.android.hotspot2.osulogin/10172} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{f02e663 com.android.simappdialog/10112} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6277ac0 com.android.internal.display.cutout.emulation.hole/10073} BLOCKED
+11-30 07:35:42.437   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6b5f3f9 com.android.internal.display.cutout.emulation.tall/10065} BLOCKED
+11-30 07:35:42.440   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{764ef3e com.android.internal.systemui.navbar.threebutton/10068} BLOCKED
+11-30 07:35:42.441   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{a007260 com.android.camera2/10143} BLOCKED
+11-30 07:35:42.441   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{56982ec com.android.systemui.auto_generated_rro_vendor__/10076} BLOCKED
+11-30 07:35:42.441   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b4a2319 com.google.android.deskclock/10152} BLOCKED
+11-30 07:35:42.441   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{63cc14a com.android.internal.systemui.navbar.twobutton/10020} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{398bfde com.google.android.as/10124} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{63385bf com.google.android.gm/10140} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{f0d2931 com.android.internal.systemui.navbar.gestural_extra_wide_back/10045} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{80da816 com.android.systemui.emulation.pixel_3/10015} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e0b7597 com.android.systemui.emulation.pixel_4/10037} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{27f4384 com.android.systemui.emulation.pixel_5/10071} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2da276d com.android.systemui.emulation.pixel_6/10074} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{a342fa2 com.android.systemui.emulation.pixel_7/10072} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{807d433 com.android.systemui.emulation.pixel_8/10070} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6f13f0 com.android.nfc.auto_generated_rro_product__/10027} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{76a548c com.android.printspooler/10103} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{149a3ee com.android.emergency.auto_generated_rro_product__/10041} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{461808f com.google.android.connectivity.resources.goldfish.overlay/10079} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e50d7d5 com.android.dreams.basic/10104} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{fadd725 com.google.android.networkstack.tethering.emulator/10022} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3010fa com.android.providers.settings.auto_generated_rro_product__/10002} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{decfbea com.google.android.as.oss/10121} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3fd7108 com.android.traceur.auto_generated_rro_product__/10005} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3a4bedb com.google.android.devicelockcontroller/10183} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{7ae2d78 com.google.android.dialer/10128} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{91ef287 com.android.internal.emulation.pixel_3/10046} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b7c95b4 com.android.internal.emulation.pixel_4/10060} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6e0c5dd com.android.internal.emulation.pixel_5/10012} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{febc552 com.android.internal.emulation.pixel_6/10038} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{cee3023 com.android.internal.emulation.pixel_7/10067} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2275920 com.android.internal.emulation.pixel_8/10039} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9d41c51 com.google.android.captiveportallogin/10114} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{796ecb6 com.android.musicfx/10088} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2266db7 com.google.android.apps.docs/10153} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{5296d78 com.google.android.apps.maps/10155} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{254a924 com.google.android.modulemetadata/10147} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{f6d2c8d com.google.android.markup/10135} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{12eacaa com.android.providers.settings.auto_generated_rro_vendor__/10080} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{71d1e42 com.google.android.rkpdapp/10182} BLOCKED
+11-30 07:35:42.442   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{54dc56e com.google.android.contacts/10154} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2d31411 com.android.server.telecom.auto_generated_rro_product__/10029} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{a22e976 com.google.android.overlay.googleconfig/10055} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{cc53390 com.android.chrome/10150} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{54ad3e4 com.android.bips.auto_generated_rro_product__/10035} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{70d0489 com.google.android.apps.customization.pixel/10144} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2e2dc8e com.google.android.tag/10082} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{edb6813 com.google.android.overlay.permissioncontroller/10003} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{d9f5caf com.google.android.partnersetup/10125} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{971f8bc com.google.android.apps.wallpaper.nexus/10142} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{cb86045 com.google.android.apps.nexuslauncher/10169} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{234339a com.google.android.nearby.halfsheet/10189} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{22abb7c com.android.theme.font.notoserifsource/10066} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b0f14cb com.google.android.safetycenter.resources/10180} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{8a3945a com.android.internal.display.cutout.emulation.waterfall/10040} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c75c68b com.android.internal.systemui.navbar.transparent/10028} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{dc3e4a8 com.google.android.connectivity.resources/10188} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{3902381 com.android.providers.contacts.auto_generated_rro_product__/10019} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e03bbc1 com.google.android.feedback/10162} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{311ef66 com.google.android.printservice.recommendation/10109} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{47832a7 com.google.android.apps.photos/10145} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{7b1948c com.google.android.calendar/10146} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{ac6a354 com.google.android.documentsui/10098} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2054b2 com.android.systemui.emulation.pixel_3a_xl/10021} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b3e7c03 com.android.systemui.emulation.pixel_6_pro/10063} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b5e780 com.android.systemui.emulation.pixel_7_pro/10054} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6fcc1b9 com.android.systemui.emulation.pixel_8_pro/10001} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{34f52fd com.google.mainline.telemetry/10151} BLOCKED
+11-30 07:35:42.443   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{722d55f com.android.carrierconfig.auto_generated_rro_product__/10064} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{bd9bf2 com.android.providers.partnerbookmarks/10101} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{56b5243 com.android.wallpaper.livepicker/10090} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9c9687b com.android.providers.telephony.auto_generated_rro_product__/10062} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{2b92698 com.android.phone.auto_generated_rro_vendor__/10081} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{494a0c0 com.google.mainline.adservices/10137} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c321f9 com.android.imsserviceentitlement/10117} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{705853e com.google.android.healthconnect.controller/10178} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6661444 com.android.internal.emulation.pixel_2_xl/10016} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{43b892d com.android.internal.emulation.pixel_3_xl/10056} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6f34e62 com.android.internal.emulation.pixel_4_xl/10047} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9466bf3 com.android.internal.emulation.pixel_fold/10006} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{7e6cf9f com.android.bookmarkprovider/10113} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{4748b29 com.google.android.overlay.pixelconfigcommon/10014} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{551d44f com.android.systemui.accessibility.accessibilitymenu.auto_generated_rro_product__/10050} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{6a1a7dc com.android.systemui.emulation.pixel_3a/10013} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{421b0e5 com.android.systemui.emulation.pixel_4a/10000} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c5c47ba com.android.systemui.emulation.pixel_6a/10042} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{501666b com.android.systemui.emulation.pixel_7a/10017} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{a0080f1 com.google.android.settings.intelligence/10118} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{ee30f9f com.google.android.projection.gearhead/10123} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{48308ec com.google.android.uwb.resources/10177} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{96a48ec com.android.cts.ctsshim/10175} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b0ae4b5 com.google.android.wifi.resources/10170} BLOCKED
+11-30 07:35:42.444   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e50b74a com.google.android.wifi.dialog/10171} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{d72c6bb com.google.android.apps.wallpaper/10159} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{20dc7d8 com.google.android.odad/10122} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9101412 com.android.settings.auto_generated_rro_product__/10034} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{9e237e3 com.android.internal.systemui.navbar.gestural/10051} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{bd21731 com.google.android.apps.youtube.music/10156} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{c6afe16 com.android.bluetoothmidiservice/10108} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{ed75f5e com.android.storagemanager.auto_generated_rro_product__/10026} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{dfd1397 com.google.android.cellbroadcastreceiver/10173} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{f0cc00c com.android.phone.auto_generated_rro_product__/10061} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{399d55 android.auto_generated_rro_product__/10069} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{b36136a com.android.internal.systemui.navbar.gestural_narrow_back/10052} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{e838984 com.google.android.inputmethod.latin/10141} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{1cbd0f8 android.auto_generated_rro_vendor__/10075} BLOCKED
+11-30 07:35:42.447   524  2201 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{1fff56d com.google.android.apps.restore/10119} BLOCKED
+11-30 07:35:42.458  6388  6388 W app.akiletour: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (unsupported, reflection, allowed)
+11-30 07:35:42.458  6388  6388 W app.akiletour: Accessing hidden method Landroid/os/Trace;->traceBegin(JLjava/lang/String;)V (unsupported, reflection, allowed)
+11-30 07:35:42.458  6388  6388 W app.akiletour: Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+11-30 07:35:42.458  6388  6388 W app.akiletour: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+11-30 07:35:42.458  6388  6388 W app.akiletour: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+11-30 07:35:42.486  6388  6442 I cr_VariationsUtils: Failed reading seed file "/data/user/0/app.akiletour/app_webview/variations_seed_new"
+11-30 07:35:42.528   524   555 I am_proc_start: [0,6446,99007,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,,{app.akiletour/org.chromium.content.app.SandboxedProcessService0:0}]
+11-30 07:35:42.528   524   555 I ActivityManager: Start proc 6446:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i7 for  {app.akiletour/org.chromium.content.app.SandboxedProcessService0:0}
+11-30 07:35:42.608   524  2926 I am_proc_bound: [0,6446,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0]
+11-30 07:35:42.613  6388  6449 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+11-30 07:35:42.670  6388  6448 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+11-30 07:35:42.671  6388  6449 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
+11-30 07:35:42.717  6446  6446 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+11-30 07:35:42.717   524  2355 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 99007. pid: 6446
+11-30 07:35:42.762   524  3021 I dvm_lock_sample: [system_server,1,binder:524_20,13,ActivityManagerService.java,13269,boolean com.android.server.am.ActivityManagerService.stopServiceToken(android.content.ComponentName, android.os.IBinder, int),-,13404,int com.android.server.am.ActivityManagerService.bindServiceInstance(android.app.IApplicationThread, android.os.IBinder, android.content.Intent, java.lang.String, android.app.IServiceConnection, long, java.lang.String, boolean, int, java.lang.String, android.app.IApplicationThread, java.lang.String, int),2]
+11-30 07:35:42.798  6388  6388 I wm_on_create_called: [156520983,app.akiletour.MainActivity,performCreate,391]
+11-30 07:35:42.799  6388  6388 I wm_on_start_called: [156520983,app.akiletour.MainActivity,handleStartActivity,0]
+11-30 07:35:42.804  6388  6388 I wm_on_resume_called: [156520983,app.akiletour.MainActivity,RESUME_ACTIVITY,0]
+11-30 07:35:42.842  6388  6388 I wm_on_top_resumed_gained_called: [156520983,app.akiletour.MainActivity,topStateChangedWhenResumed]
+11-30 07:35:42.879   524  2926 D CoreBackPreview: Window{bfb11db u0 app.akiletour/app.akiletour.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@93bfaf2, mPriority=0, mIsAnimationCallback=false}
+11-30 07:35:42.880   524   547 I input_focus: [Focus request bfb11db app.akiletour/app.akiletour.MainActivity,reason=UpdateInputWindows]
+11-30 07:35:43.104   524   618 D ActivityManager: freezing 2664 com.android.chrome
+11-30 07:35:43.343   524   543 W ziparchive: Unable to open '/data/app/~~GBQpzeWTa4Xj6RaMWLcpdw==/app.akiletour-hNSN32VyAB6tnbqfUxrL-A==/base.dm': No such file or directory
+11-30 07:35:43.351   524   543 I sysui_multi_action: [319,362,321,344,322,1559,325,150,757,761,758,7,759,1,806,app.akiletour,871,app.akiletour.MainActivity,904,com.android.shell,905,0,945,436,1320,12,1321,1]
+11-30 07:35:43.356   524   629 I input_focus: [Focus entering bfb11db app.akiletour/app.akiletour.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+11-30 07:35:43.356   524   543 I wm_activity_launch_time: [0,156520983,app.akiletour/.MainActivity,1559]
+11-30 07:35:43.356   524   543 I ActivityTaskManager: Displayed app.akiletour/.MainActivity for user 0: +1s559ms
+11-30 07:35:43.394   524  2545 D CoreBackPreview: Window{1eca7f6 u0 Splash Screen app.akiletour EXITING}: Setting back callback null
+11-30 07:35:43.395   524  2723 W InputManager-JNI: Input channel object '1eca7f6 Splash Screen app.akiletour (client)' was disposed without first being removed with the input manager!
+11-30 07:35:43.433   524  2926 I ImeTracker: app.akiletour:65904d08: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+11-30 07:35:43.433   524  2926 I ImeTracker: app.akiletour:65904d08: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-30 07:35:43.454  1529  1529 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=app.akiletour fieldId=0 fieldName=null extras=null}, false)
+11-30 07:35:45.325   524   618 D ActivityManager: freezing 4068 com.google.android.rkpdapp
+11-30 07:35:49.292   524   618 D ActivityManager: freezing 5140 com.google.android.googlequicksearchbox
+11-30 07:35:49.832   524   618 D ActivityManager: freezing 4062 com.google.android.projection.gearhead:shared
+11-30 07:35:50.914   524   618 D ActivityManager: freezing 1823 com.google.android.youtube
+11-30 07:35:51.208   524  2926 I wm_pause_activity: [0,156520983,app.akiletour/.MainActivity,userLeaving=true,resumeTopActivity]
+11-30 07:35:51.209   843   877 V WindowManagerShell: Transition requested: android.os.BinderProxy@ed7157b TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{com.android.intentresolver/com.android.intentresolver.ChooserActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=2 lastActiveTime=160167 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@241cf98} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{ad5e3f1 com.android.intentresolver.ChooserActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:35:51.210  6388  6388 I wm_on_top_resumed_lost_called: [156520983,app.akiletour.MainActivity,topStateChangedWhenResumed]
+11-30 07:35:51.215  6388  6388 I wm_on_paused_called: [156520983,app.akiletour.MainActivity,performPause,0]
+11-30 07:35:51.232   524   555 I am_proc_start: [0,6536,10092,com.android.intentresolver,next-top-activity,{com.android.intentresolver/com.android.intentresolver.ChooserActivity}]
+11-30 07:35:51.232   524   555 I ActivityManager: Start proc 6536:com.android.intentresolver/u0a92 for next-top-activity {com.android.intentresolver/com.android.intentresolver.ChooserActivity}
+11-30 07:35:51.294   524  2200 I am_proc_bound: [0,6536,com.android.intentresolver]
+11-30 07:35:51.304   524   629 I input_focus: [Focus leaving bfb11db app.akiletour/app.akiletour.MainActivity (server),reason=Waiting for window because NO_WINDOW]
+11-30 07:35:51.380   524  2200 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10092. pid: 6536
+11-30 07:35:51.715   524   618 D ActivityManager: freezing 4131 com.google.android.gm
+11-30 07:35:52.327   524   543 I sysui_multi_action: [319,1125,322,1120,325,160,757,761,758,7,759,2,806,com.android.intentresolver,871,com.android.intentresolver.ChooserActivity,904,app.akiletour,905,0,945,102,1320,4,1321,23]
+11-30 07:35:52.338   524   543 V WindowManager: Sent Transition #21 createdAt=11-30 07:35:51.198 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{com.android.intentresolver/com.android.intentresolver.ChooserActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=2 lastActiveTime=160167 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{dbab96b Task{1261622 #15 type=standard A=10194:app.akiletour}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{faaf3fb com.android.intentresolver.ChooserActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:35:52.779   524   553 I am_pss  : [6388,10194,app.akiletour,67401728,45969408,260096,195039232,0,2,3]
+11-30 07:35:53.314   524   618 D ActivityManager: freezing 2815 com.google.android.webview:webview_service
+11-30 07:35:53.840   524  2655 I wm_set_resumed_activity: [0,app.akiletour/.MainActivity,resumeTopActivity - onActivityStateChanged]
+11-30 07:35:53.845   524  2655 I wm_resume_activity: [0,156520983,15,app.akiletour/.MainActivity]
+11-30 07:35:53.845   524   547 I input_focus: [Focus request bfb11db app.akiletour/app.akiletour.MainActivity,reason=UpdateInputWindows]
+11-30 07:35:53.859   524   629 I input_focus: [Focus entering bfb11db app.akiletour/app.akiletour.MainActivity (server),reason=setFocusedWindow]
+11-30 07:35:53.878  6388  6388 I wm_on_resume_called: [156520983,app.akiletour.MainActivity,RESUME_ACTIVITY,13]
+11-30 07:35:53.879  6388  6388 I wm_on_top_resumed_gained_called: [156520983,app.akiletour.MainActivity,topWhenResuming]
+11-30 07:35:53.887   524  2551 I ImeTracker: app.akiletour:37834233: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+11-30 07:35:53.889   524  2551 I ImeTracker: app.akiletour:37834233: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-30 07:35:53.893  1529  1529 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 initialSelEnd=-1 initialCapsMode=0x0 hintText=null label=null packageName=app.akiletour fieldId=0 fieldName=null extras=null}, false)
+11-30 07:35:53.992   524   577 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{4f36008 com.google.android.contacts/10154} BLOCKED
+11-30 07:35:56.513   524   618 D ActivityManager: freezing 4478 com.android.emergency
+11-30 07:35:56.745   524   618 D ActivityManager: freezing 3321 com.android.traceur
+11-30 07:35:57.015   524   618 D ActivityManager: freezing 1297 com.google.android.cellbroadcastreceiver
+11-30 07:35:57.040   524   618 D ActivityManager: freezing 4507 com.google.android.marvin.talkback
+11-30 07:35:57.078   524   618 D ActivityManager: freezing 4506 com.google.android.healthconnect.controller
+11-30 07:35:57.398   524   618 D ActivityManager: freezing 3312 com.google.android.gms.unstable
+11-30 07:35:57.821   524   618 D ActivityManager: freezing 1931 com.android.keychain
+11-30 07:35:57.821   524   618 D ActivityManager: freezing 3723 com.android.dynsystem:dynsystem
+11-30 07:35:57.822   524   618 D ActivityManager: freezing 3697 com.android.dynsystem
+11-30 07:35:57.823   524   618 D ActivityManager: freezing 2257 com.android.localtransport
+11-30 07:35:59.187   524   618 D ActivityManager: freezing 4505 com.google.android.gms.ui
+11-30 07:35:59.246  6659  6659 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+11-30 07:35:59.254  6659  6659 I AndroidRuntime: Using default boot image
+11-30 07:35:59.254  6659  6659 I AndroidRuntime: Leaving lock profiling enabled
+11-30 07:35:59.501  6659  6659 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+11-30 07:35:59.625  6659  6659 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+11-30 07:35:59.725   524  2547 W system_server: Long monitor contention with owner ActivityManager (554) at void com.android.server.am.BroadcastQueueModernImpl.checkPendingColdStartValidity()(BroadcastQueueModernImpl.java:551) waiters=1 in void com.android.server.am.ActivityManagerService.serviceDoneExecuting(android.os.IBinder, int, int, int) for 117ms
+11-30 07:35:59.725   524  2547 I dvm_lock_sample: [system_server,0,binder:524_19,117,ActivityManagerService.java,13459,void com.android.server.am.ActivityManagerService.serviceDoneExecuting(android.os.IBinder, int, int, int),BroadcastQueueModernImpl.java,551,void com.android.server.am.BroadcastQueueModernImpl.checkPendingColdStartValidity(),23]
+11-30 07:35:59.725   524  2002 W system_server: Long monitor contention with owner ActivityManager (554) at void com.android.server.am.BroadcastQueueModernImpl.checkPendingColdStartValidity()(BroadcastQueueModernImpl.java:551) waiters=2 in int com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(android.app.IApplicationThread, java.lang.String, android.content.Intent, java.lang.String, android.content.IIntentReceiver, int, java.lang.String, android.os.Bundle, java.lang.String[], java.lang.String[], java.lang.String[], int, android.os.Bundle, boolean, boolean, int) for 115ms
+11-30 07:35:59.725   524  2002 I dvm_lock_sample: [system_server,1,binder:524_13,115,ActivityManagerService.java,15321,int com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(android.app.IApplicationThread, java.lang.String, android.content.Intent, java.lang.String, android.content.IIntentReceiver, int, java.lang.String, android.os.Bundle, java.lang.String[], java.lang.String[], java.lang.String[], int, android.os.Bundle, boolean, boolean, int),BroadcastQueueModernImpl.java,551,void com.android.server.am.BroadcastQueueModernImpl.checkPendingColdStartValidity(),23]
+11-30 07:35:59.975   524   554 D ActivityManager: sync unfroze 2664 com.android.chrome for 3
+11-30 07:36:00.016   524   832 I ActivityManager: Process com.google.android.gms (pid 1472) has died: fg  BTOP
+11-30 07:36:00.018   524   832 I am_proc_died: [0,1472,com.google.android.gms,0,3]
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexWorkerService in 1000ms for start-requested
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.wallet.service.PaymentService in 11000ms for connection
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 21000ms for connection
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.GmsApiService in 31000ms for connection
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 41000ms for connection
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 51000ms for start-requested
+11-30 07:36:00.021   524   832 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 61000ms for start-requested
+11-30 07:36:00.041   524  2985 I ActivityManager: Process com.google.android.gms.persistent (pid 1421) has died: fg  BTOP
+11-30 07:36:00.041   524  2985 I am_proc_died: [0,1421,com.google.android.gms.persistent,0,3]
+11-30 07:36:00.042   524  2985 I ActivityManager: Killing 6388:app.akiletour/u0a194 (adj 0): depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)
+11-30 07:36:00.042   524  2985 I am_kill : [0,6388,app.akiletour,0,depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)]
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.thunderbird.EmergencyPersistentService in 70977ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.presencemanager.service.PresenceManagerPresenceReportService in 80977ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.reporting.service.ReportingAndroidService in 90977ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentIntentOperationService in 100976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureMatchingService in 110976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.network.NetworkLocationService in 120976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.HardwareArProviderService in 130976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 140976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentDirectBootAwareApiService in 150976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentApiService in 160976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.location.persistent.LocationPersistentService in 170976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.gcm.GcmService in 180976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService in 190976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.GoogleLocationService in 200976ms for start-requested
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.location.fused.FusedLocationService in 210976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.location.geocode.GeocodeService in 220976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.geotimezone.GeoTimeZoneService in 230976ms for connection
+11-30 07:36:00.045   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureNotificationInternalService in 240976ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.auth.setup.devicesignals.LockScreenService in 250976ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/com.google.android.contextmanager.service.ContextManagerService in 260976ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.common.stats.GmsCoreStatsService in 270976ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.deviceconnection.service.DeviceConnectionWatcherService in 280975ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService in 290975ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.sharing.ReceiveSurfaceService in 300975ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.gcm.nts.SchedulerService in 310975ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentBoundBrokerService in 320975ms for connection
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.fitness.service.recording.FitRecordingBroker in 330975ms for start-requested
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.auth.account.authenticator.GoogleAccountAuthenticatorService in 340975ms for connection
+11-30 07:36:00.046   524  2985 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.nearby.messages.service.NearbyMessagesService in 350975ms for start-requested
+11-30 07:36:00.062   524  2002 I ImeTracker: app.akiletour:be4670f3: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+11-30 07:36:00.080   524  2002 I ImeTracker: app.akiletour:be4670f3: onCancelled at PHASE_SERVER_SHOULD_HIDE
+11-30 07:36:00.081   524   605 I WindowManager: WIN DEATH: Window{bfb11db u0 app.akiletour/app.akiletour.MainActivity}
+11-30 07:36:00.081   524   605 W InputManager-JNI: Input channel object 'bfb11db app.akiletour/app.akiletour.MainActivity (client)' was disposed without first being removed with the input manager!
+11-30 07:36:00.096   524   911 I ActivityManager: Process com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 6446) has died: fg  BTOP
+11-30 07:36:00.096   524   911 I am_proc_died: [0,6446,com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0,0,3]
+11-30 07:36:00.096   524   911 W ActivityManager: Scheduling restart of crashed service app.akiletour/org.chromium.content.app.SandboxedProcessService0:0 in 360925ms for connection
+11-30 07:36:00.096   524   911 I am_schedule_service_restart: [0,app.akiletour/org.chromium.content.app.SandboxedProcessService0:0,360925]
+11-30 07:36:00.100   524  2551 I am_proc_died: [0,6388,app.akiletour,0,2]
+11-30 07:36:00.119   524  2551 W ActivityTaskManager: Force removing ActivityRecord{9545217 u0 app.akiletour/.MainActivity t15}: app died, no saved state
+11-30 07:36:00.120   524  2551 I wm_finish_activity: [0,156520983,15,app.akiletour/.MainActivity,proc died without state saved]
+11-30 07:36:00.121   843   877 V WindowManagerShell: Transition requested: android.os.BinderProxy@f45d670 TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=1 lastActiveTime=162796 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@2b29de9} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{d606a6e app.akiletour.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:36:00.122   524  2551 I wm_task_removed: [15,15,0,removeChild, last child = ActivityRecord{9545217 u0 app.akiletour/.MainActivity t-1 f}} in Task{1261622 #15 type=standard A=10194:app.akiletour}]
+11-30 07:36:00.136   524   555 I am_proc_start: [0,6685,10131,com.google.android.gms,content provider,{com.google.android.gms/com.google.android.gms.people.service.galprovider.PeopleGalProvider}]
+11-30 07:36:00.137   524   555 I ActivityManager: Start proc 6685:com.google.android.gms/u0a131 for content provider {com.google.android.gms/com.google.android.gms.people.service.galprovider.PeopleGalProvider}
+11-30 07:36:00.173   524   555 W ActivityManager: Slow operation: 76ms so far, now at startProcess: returned from zygote!
+11-30 07:36:00.174   524   555 W ActivityManager: Slow operation: 77ms so far, now at startProcess: done updating battery stats
+11-30 07:36:00.174   524   555 I am_proc_start: [0,6688,10131,com.google.android.gms.persistent,service,{com.google.android.gms/com.google.android.gms.chimera.PersistentBoundBrokerService}]
+11-30 07:36:00.174   524   555 W ActivityManager: Slow operation: 77ms so far, now at startProcess: building log message
+11-30 07:36:00.178   524   555 I ActivityManager: Start proc 6688:com.google.android.gms.persistent/u0a131 for service {com.google.android.gms/com.google.android.gms.chimera.PersistentBoundBrokerService}
+11-30 07:36:00.178   524   555 W ActivityManager: Slow operation: 81ms so far, now at startProcess: starting to update pids map
+11-30 07:36:00.179   524   555 W ActivityManager: Slow operation: 81ms so far, now at startProcess: done updating pids map
+11-30 07:36:00.192   524  2985 I am_proc_bound: [0,6685,com.google.android.gms]
+11-30 07:36:00.198   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.thunderbird.EmergencyPersistentService in 846ms for other
+11-30 07:36:00.200   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.presencemanager.service.PresenceManagerPresenceReportService in 10846ms for other
+11-30 07:36:00.204   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.reporting.service.ReportingAndroidService in 20846ms for other
+11-30 07:36:00.204   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.PersistentIntentOperationService in 30846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureMatchingService in 40846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.network.NetworkLocationService in 50846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.HardwareArProviderService in 60846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 70846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.PersistentDirectBootAwareApiService in 80846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.chimera.PersistentApiService in 90846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.location.persistent.LocationPersistentService in 100846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.gcm.GcmService in 110846ms for other
+11-30 07:36:00.205   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService in 120846ms for other
+11-30 07:36:00.210   524   543 V WindowManager: Sent Transition #23 createdAt=11-30 07:36:00.120 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=15 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.akiletour/.MainActivity } baseActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} topActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} origActivity=null realActivity=ComponentInfo{app.akiletour/app.akiletour.MainActivity} numActivities=1 lastActiveTime=162796 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{dbab96b Task{1261622 #15 type=standard A=10194:app.akiletour}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{c1bcc8 app.akiletour.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=true isVisible=true isVisibleRequested=true isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.GoogleLocationService in 130846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.location.fused.FusedLocationService in 140846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.location.geocode.GeocodeService in 150846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.geotimezone.GeoTimeZoneService in 160846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureNotificationInternalService in 170846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.auth.setup.devicesignals.LockScreenService in 180846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/com.google.android.contextmanager.service.ContextManagerService in 190846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.common.stats.GmsCoreStatsService in 200846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.deviceconnection.service.DeviceConnectionWatcherService in 210846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService in 220846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.nearby.sharing.ReceiveSurfaceService in 230846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.gcm.nts.SchedulerService in 240846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.fitness.service.recording.FitRecordingBroker in 250846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.auth.account.authenticator.GoogleAccountAuthenticatorService in 260846ms for other
+11-30 07:36:00.213   524   554 W ActivityManager: Rescheduling restart of crashed service com.google.android.gms/.nearby.messages.service.NearbyMessagesService in 270846ms for other
+11-30 07:36:00.346   524  2985 I am_proc_bound: [0,6688,com.google.android.gms.persistent]
+11-30 07:36:00.518   524  2551 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10131. pid: 6685
+11-30 07:36:00.541   524  2551 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10131. pid: 6688
+11-30 07:36:01.283  6659  6659 D AndroidRuntime: Shutting down VM
+11-30 07:36:01.429   524  2985 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+11-30 07:36:02.079   524  2551 D ActivityManager: sync unfroze 4505 com.google.android.gms.ui for 6
+11-30 07:36:02.323   524  1755 I ActivityManager: Process com.google.android.gms.ui (pid 4505) has died: fg  SVC 
+11-30 07:36:02.323   524  1755 I am_proc_died: [0,4505,com.google.android.gms.ui,0,10]
+11-30 07:36:02.323   524  1755 W ActivityManager: Scheduling restart of crashed service com.google.android.gms/.chimera.UiIntentOperationService in 1000ms for start-requested
+11-30 07:36:02.365   524   618 D ActivityManager: freezing 2173 com.google.android.as.oss
+11-30 07:36:02.652   524  2202 D ActivityManager: sync unfroze 3312 com.google.android.gms.unstable for 6
+11-30 07:36:02.665   524  1722 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.home.service.START pkg=com.google.android.gms } U=0: not found
+11-30 07:36:02.676   524  1722 W ActivityManager: Unbind failed: could not find connection for android.os.BinderProxy@e9a2c8c
+11-30 07:36:03.333   524   555 I am_proc_start: [0,6960,10131,com.google.android.gms.ui,service,{com.google.android.gms/com.google.android.gms.chimera.UiIntentOperationService}]
+11-30 07:36:03.333   524   555 I ActivityManager: Start proc 6960:com.google.android.gms.ui/u0a131 for service {com.google.android.gms/com.google.android.gms.chimera.UiIntentOperationService}
+11-30 07:36:03.357   524   540 I am_proc_bound: [0,6960,com.google.android.gms.ui]
+11-30 07:36:03.460   524  2202 I ActivityManager: Flag disabled. Ignoring finishAttachApplication from uid: 10131. pid: 6960
+11-30 07:36:03.927   524   618 D ActivityManager: freezing 6536 com.android.intentresolver
+11-30 07:36:08.272   524  1733 D ActivityManager: sync unfroze 4068 com.google.android.rkpdapp for 6
+11-30 07:36:08.278   524   540 I dvm_lock_sample: [system_server,1,binder:524_2,29,ActivityManagerService.java,13787,android.content.Intent com.android.server.am.ActivityManagerService.registerReceiverWithFeature(android.app.IApplicationThread, java.lang.String, java.lang.String, java.lang.String, android.content.IIntentReceiver, android.content.IntentFilter, java.lang.String, int, int),,0,null,5]
+11-30 07:36:09.984   524   618 D ActivityManager: freezing 2664 com.android.chrome
+11-30 07:36:10.024   524   618 D ActivityManager: freezing 2247 android.process.media
+11-30 07:36:12.054   524   577 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{32ab091 com.google.android.contacts/10154} BLOCKED
+11-30 07:36:12.101   524   611 D ActivityManager: sync unfroze 2247 android.process.media for 6
+11-30 07:36:13.070   524   622 W ActivityManager: Unable to start service Intent { act=com.google.android.gms.drive.ApiService.RESET_AFTER_BOOT flg=0x4 cmp=com.google.android.gms/.drive.api.ApiService (has extras) } U=0: not found
+11-30 07:36:18.062   524   554 I dvm_lock_sample: [system_server,1,ActivityManager,11,BroadcastQueueModernImpl.java,293,boolean com.android.server.am.BroadcastQueueModernImpl.lambda$new$0(android.os.Message),ActivityManagerService.java,13195,android.content.ComponentName com.android.server.am.ActivityManagerService.startService(android.app.IApplicationThread, android.content.Intent, java.lang.String, boolean, java.lang.String, java.lang.String, int, boolean, int, java.lang.String, java.lang.String),2]
+11-30 07:36:19.604   524   618 D ActivityManager: freezing 4068 com.google.android.rkpdapp
+11-30 07:36:20.496   524   618 D ActivityManager: freezing 6960 com.google.android.gms.ui
+11-30 07:36:22.099   524   577 I AppsFilter: interaction: PackageSetting{87bf179 app.akiletour/10194} -> PackageSetting{25b9ed3 com.google.android.contacts/10154} BLOCKED
+11-30 07:36:24.175   524   618 D ActivityManager: freezing 3312 com.google.android.gms.unstable
+11-30 07:36:32.578   524   618 D ActivityManager: freezing 4481 com.google.android.apps.messaging
+11-30 07:36:32.579   524   618 D ActivityManager: freezing 1541 com.google.android.apps.wellbeing
+11-30 07:36:32.579   524   618 D ActivityManager: freezing 3856 com.google.android.configupdater
+11-30 07:36:32.662   524   618 D ActivityManager: freezing 5586 com.google.android.settings.intelligence
+11-30 07:36:38.639   524   618 D ActivityManager: freezing 2235 com.google.android.contacts
+11-30 07:36:42.144   524   618 D ActivityManager: freezing 844 com.google.android.permissioncontroller
