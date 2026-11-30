@@ -39,6 +39,8 @@ async function cdp() {
     try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -20 || true')); } catch (e) { }
     try { console.log('diag meminfo :\n' + sh('adb shell cat /proc/meminfo | head -6 || true')); } catch (e) { }
     try { console.log('diag logcat app :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|AndroidRuntime|SyncBridge|firebase' | tail -20 || true")); } catch (e) { }
+    try { console.log('diag evenements :\n' + sh("adb logcat -d -b events -t 400 | grep -iE 'akiletour|am_kill|am_crash|am_anr|lmk' | tail -20 || true")); } catch (e) { }
+    try { console.log('diag demarrage : [' + sh('adb shell am start -n app.akiletour/.MainActivity 2>&1 || true').replace(/\n/g, ' | ') + ']'); } catch (e) { }
   }
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);

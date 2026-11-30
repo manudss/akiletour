@@ -57,7 +57,7 @@ async function cdp(soft) {
     close: () => ws.close()
   };
 }
-const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivity'); await sleep(6); };
+const start = async () => { const dm = sh('adb shell am start -n app.akiletour/.MainActivity'); if (/Error|error|Exception/.test(dm)) console.log('diag am start : [' + dm.replace(/\n/g, ' | ') + ']'); await sleep(6); };
 
 (async () => {
   const apk = process.env.APK || 'build/akiletour.apk';
@@ -150,7 +150,10 @@ const start = async () => { sh('adb shell am start -n app.akiletour/.MainActivit
   } else note('APK 0.1.5 livré absent : mise à jour réelle non testée');
 
   /* B. Compatibilité des données : le jeu créé par la 0.1.5 est chargé par le code actuel, rien n'est perdu. */
-  sh('adb uninstall app.akiletour'); sh(`adb install -r ${d1}`); ok(true, 'installation de la version de test v1 (déboguable)');
+  sh('adb uninstall app.akiletour');
+  const ins1 = sh(`adb install -r ${d1}`);
+  if (!ins1.includes('Success')) console.log('diag installation v1 : [' + ins1.replace(/\n/g, ' | ') + ']');
+  ok(ins1.includes('Success'), 'installation de la version de test v1 (déboguable)');
   await reopen();
   if (!dataset) dataset = await createDataset();
   else { await c.ev(`localStorage.setItem('${KEY}', ${JSON.stringify(dataset)}), localStorage.setItem('${KEY}.ts', String(Date.now())), location.reload(), 1`); await sleep(3); c.close(); c = await cdp(); }
