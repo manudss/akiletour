@@ -427,8 +427,8 @@ async function diag() {
   ok(auteurServ3 === uidB, 'hors ligne : le document confirme cote serveur est signe de l\'uid de B');
   await attend(cA, `${NBHIST} === 3`, 'tour hors ligne recu chez A au retour du reseau', 180);
   ok(true, 'hors ligne : au retour du reseau, A recoit le tour confirme (ecoute retablie d\'elle-meme)');
-  note('journal espion A au moment de la reception : ' + String(await cA.ev(`JSON.stringify((window.__synclog||[]).filter(function(e){ return e.k === 'evt'; }).slice(-6))`)).slice(0, 800));
-  note('journal espion B au moment de la reception : ' + String(await cB.ev(`JSON.stringify((window.__synclog||[]).slice(-8))`)).slice(0, 800));
+  console.log('note: journal espion A au moment de la reception : ' + String(await cA.ev(`JSON.stringify((window.__synclog||[]).filter(function(e){ return e.k === 'evt'; }).slice(-6))`)).slice(0, 800));
+  console.log('note: journal espion B au moment de la reception : ' + String(await cB.ev(`JSON.stringify((window.__synclog||[]).slice(-8))`)).slice(0, 800));
   /* Fin de l\'attente au bon moment, AVANT la comparaison finale : l\'echo confirme de B
      (changement de metadonnee seule, aucune autre ecriture) peut arriver apres celui de A. */
   await attend(cB, `(window.__akApp.getState().tours[0].history[2]||{}).syncAttente !== true`, 'marqueur d\'attente leve apres confirmation serveur', 120);
