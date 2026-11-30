@@ -14,6 +14,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Log;
 
 /** Coque minimale : une WebView qui charge l'application hors ligne (assets/index.html). */
 public class MainActivity extends Activity {
@@ -94,7 +95,13 @@ public class MainActivity extends Activity {
             public void envoyer(final String js) { web.post(new Runnable() { public void run() { web.evaluateJavascript(js, null); } }); }
         });
         web.addJavascriptInterface(pont, "AndroidSync");
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                /* Trace de (re)chargement : un espion de test qui se tait sans que la page
+                   ait ete rechargee volontairement indique une reinstanciation du moteur. */
+                Log.i("akiletour", "page chargee : " + url);
+            }
+        });
         /* Android 15+ (cible 35 et plus) dessine l'application sous les barres système :
            on réserve la place des barres, de l'encoche et du clavier avec un conteneur crème. */
         final FrameLayout root = new FrameLayout(this);

@@ -162,7 +162,7 @@ async function diag() {
     try { const s = await cli.evDouce(`(function(){var t=(window.__akApp&&__akApp.getState().tours||[])[0]||{};return JSON.stringify({hist:t.history,opened:t.opened,sync:t.sync,actif:!!(window.AkSync&&AkSync.actif&&AkSync.actif())})})()`, 8); console.log('diag ' + nom + ' etat : ' + String(s === undefined ? '<muet>' : s).slice(0, 1600)); } catch (e) { }
   }
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
-  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
+  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|firestore|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
   /* Processus disparu sans entree au tampon crash : le tampon SYSTEME dit qui l'a tue
      (lowmemorykiller / am_kill / am_proc_died / ANR). Et la pression memoire reelle. */

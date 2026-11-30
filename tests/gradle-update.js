@@ -38,7 +38,7 @@ async function cdp() {
     try { console.log('diag systeme (tueries) :\n' + sh("adb logcat -d -b system -t 800 | grep -iE 'lowmemory|lmk|am_kill|am_proc_died|killed|ANR in|Out of memory' | tail -30 || true")); } catch (e) { }
     try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -20 || true')); } catch (e) { }
     try { console.log('diag meminfo :\n' + sh('adb shell cat /proc/meminfo | head -6 || true')); } catch (e) { }
-    try { console.log('diag logcat app :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|AndroidRuntime|SyncBridge|firebase' | tail -20 || true")); } catch (e) { }
+    try { console.log('diag logcat app :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|AndroidRuntime|SyncBridge|firebase|firestore' | tail -20 || true")); } catch (e) { }
     try { console.log('diag evenements :\n' + sh("adb logcat -d -b events -t 400 | grep -iE 'akiletour|am_kill|am_crash|am_anr|lmk' | tail -20 || true")); } catch (e) { }
     try { console.log('diag demarrage : [' + sh('adb shell am start -n app.akiletour/.MainActivity 2>&1 || true').replace(/\n/g, ' | ') + ']'); } catch (e) { }
   }

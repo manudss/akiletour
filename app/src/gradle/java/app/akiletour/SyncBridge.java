@@ -1,6 +1,7 @@
 package app.akiletour;
 
 import android.content.Context;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
@@ -51,7 +52,15 @@ public class SyncBridge {
         for (FirebaseApp a : l) if (NOM.equals(a.getName())) return a;
         return null;
     }
-    private FirebaseFirestore fs() { FirebaseApp a = app(); return a == null ? null : FirebaseFirestore.getInstance(a); }
+    private FirebaseFirestore fs() {
+        FirebaseApp a = app();
+        if (a == null) return null;
+        FirebaseFirestore f = FirebaseFirestore.getInstance(a);
+        /* Journalisation SDK activée : le banc e2e lit logcat pour diagnoster
+           les reprises hors ligne (Watch/Write streams, rejouement de la file). */
+        try { f.setLoggingEnabled(true); } catch (Exception ignored) { }
+        return f;
+    }
     private FirebaseAuth auth() { FirebaseApp a = app(); return a == null ? null : FirebaseAuth.getInstance(a); }
 
     /** État : {"initialise":false} tant que la synchro n'est pas activée. */
@@ -482,7 +491,7 @@ public class SyncBridge {
     private String ecouterPartages(FirebaseFirestore f, String gid) {
         ListenerRegistration r = groupe(f, gid).collection("membres").document(uid()).collection("partages")
             .addSnapshotListener((snap, err) -> {
-                if (err != null || snap == null) return;
+                if (err != null || snap == null) { Log.i("akiletour", "ecouterPartages : erreur d'ecoute " + (err == null ? "snapshot nul" : err)); return; }
                 JSONArray ids = new JSONArray();
                 for (DocumentSnapshot d : snap.getDocuments()) ids.put(d.getId());
                 try { evenement(new JSONObject().put("type", "partages").put("roues", ids).toString()); } catch (Exception ignored) { }
@@ -494,7 +503,7 @@ public class SyncBridge {
         final String rid = p.optString("roue");
         ListenerRegistration r = groupe(f, gid).collection("roues").document(rid)
             .addSnapshotListener((snap, err) -> {
-                if (err != null || snap == null) return;
+                if (err != null || snap == null) { Log.i("akiletour", "ecouterRoue " + rid + " : erreur d'ecoute " + (err == null ? "snapshot nul" : err)); return; }
                 try {
                     JSONObject o = new JSONObject().put("type", "roue").put("roue", rid).put("existe", snap.exists());
                     if (snap.exists()) {
@@ -517,18 +526,26 @@ public class SyncBridge {
            marqueur d'attente ne serait jamais levé après une reprise hors ligne. */
         ListenerRegistration r = groupe(f, gid).collection("roues").document(rid).collection("tours")
             .addSnapshotListener(MetadataChanges.INCLUDE, (snap, err) -> {
-                if (err != null || snap == null) return;
+                if (err != null || snap == null) {
+                    Log.i("akiletour", "ecouterTours " + rid + " : erreur d'ecoute " + (err == null ? "snapshot nul" : err));
+                    return;
+                }
                 try {
                     JSONArray arr = new JSONArray();
+                    StringBuilder sb = new StringBuilder();
                     for (DocumentSnapshot d : snap.getDocuments()) {
+                        boolean att = d.getMetadata().hasPendingWrites();
+                        sb.append(d.getId()).append(att ? "(att)" : "").append(' ');
                         JSONObject o = new JSONObject().put("numero", d.getId()).put("auteur", d.getString("auteur"))
-                            .put("enAttente", d.getMetadata().hasPendingWrites());
+                            .put("enAttente", att);
                         Object opts = d.get("options");
                         o.put("options", opts == null ? JSONObject.NULL : new JSONObject((Map<String, Object>) opts));
                         arr.put(o);
                     }
+                    Log.i("akiletour", "ecouterTours " + rid + " : " + snap.getDocuments().size() + " tour(s) [" + sb.toString().trim()
+                        + "] cache=" + snap.getMetadata().isFromCache() + " attente=" + snap.getMetadata().hasPendingWrites());
                     evenement(new JSONObject().put("type", "tours").put("roue", rid).put("tours", arr).toString());
-                } catch (Exception ignored) { }
+                } catch (Exception e) { Log.i("akiletour", "ecouterTours " + rid + " : exception " + e); }
             });
         return demarrerEcoute("tours:" + rid, r);
     }
