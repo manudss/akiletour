@@ -107,7 +107,7 @@ const instrumenter = (c, nom) => { const j = (nom || '?') + '#' + (++jetonBanc);
   var cap = function(k, j){ try { window.__synclog.push({ t: Date.now(), k: k, j: String(j && typeof j === 'object' ? JSON.stringify(j) : j).slice(0, 400) }); if (window.__synclog.length > 200) window.__synclog.shift(); } catch (e) {} };
   if (window.__syncRes && !window.__syncRes.__espion) { var f = window.__syncRes; window.__syncRes = function(cb, json){ cap('res', cb + ' ' + (json && typeof json === 'object' ? JSON.stringify(json) : json)); return f.apply(this, arguments); }; window.__syncRes.__espion = true; }
   if (window.AkSync && AkSync.valider && !AkSync.valider.__espion) { var v = AkSync.valider; AkSync.valider = function(t, rr){ cap('app', 'valider n=' + (rr && rr.n)); return v.apply(this, arguments); }; AkSync.valider.__espion = true; }
-  if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ cap('evt', json && json.type ? json.type + ' ' + JSON.stringify(json).slice(0, 300) : json); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
+  if (window.__syncEvt && !window.__syncEvt.__espion) { var g = window.__syncEvt; window.__syncEvt = function(json){ var resume = json; if (json && json.type === 'tours') { try { resume = 'tours [' + json.tours.map(function(t){ return t.numero + (t.enAttente ? '(att)' : ''); }).join(',') + ']'; } catch (e) {} } else if (json && json.type) { resume = json.type + ' ' + JSON.stringify(json).slice(0, 200); } cap('evt', resume); return g.apply(this, arguments); }; window.__syncEvt.__espion = true; }
   return true; })()`, 8); };
 
 /* Reconnecte le pilotage d'une appli si son WebView a ete gelee ou tuee en arriere-plan. */
@@ -164,7 +164,7 @@ async function diag() {
     try { const j = await cli.evDouce(`window.__bancJeton || '<absent>'`, 8); console.log('diag ' + nom + ' jeton page : attendu ' + (jetonsAttendus[nom] || '?') + ', lu ' + j + (j === jetonsAttendus[nom] ? ' (meme page)' : ' (PAGE RENOUVELEE : espion perdu, evenements non journalises possibles)')); } catch (e) { }
   }
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
-  try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|firestore|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
+  try { console.log('diag logcat :\n' + sh("adb logcat -d | grep -iE 'akiletour|firebase|firestore|AndroidRuntime|SyncBridge|grpc' | tail -60 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
   /* Processus disparu sans entree au tampon crash : le tampon SYSTEME dit qui l'a tue
      (lowmemorykiller / am_kill / am_proc_died / ANR). Et la pression memoire reelle. */
@@ -426,6 +426,8 @@ async function diag() {
   ok(auteurServ3 === uidB, 'hors ligne : le document confirme cote serveur est signe de l\'uid de B');
   await attend(cA, `${NBHIST} === 3`, 'tour hors ligne recu chez A au retour du reseau', 180);
   ok(true, 'hors ligne : au retour du reseau, A recoit le tour confirme (ecoute retablie d\'elle-meme)');
+  note('journal espion A au moment de la reception : ' + String(await cA.ev(`JSON.stringify((window.__synclog||[]).filter(function(e){ return e.k === 'evt'; }).slice(-6))`)).slice(0, 800));
+  note('journal espion B au moment de la reception : ' + String(await cB.ev(`JSON.stringify((window.__synclog||[]).slice(-8))`)).slice(0, 800));
   /* Fin de l\'attente au bon moment, AVANT la comparaison finale : l\'echo confirme de B
      (changement de metadonnee seule, aucune autre ecriture) peut arriver apres celui de A. */
   await attend(cB, `(window.__akApp.getState().tours[0].history[2]||{}).syncAttente !== true`, 'marqueur d\'attente leve apres confirmation serveur', 120);
