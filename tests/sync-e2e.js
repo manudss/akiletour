@@ -164,6 +164,11 @@ async function diag() {
   try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -30 || true')); } catch (e) { }
   try { console.log('diag logcat :\n' + sh("adb logcat -d -t 500 | grep -iE 'akiletour|firebase|AndroidRuntime|SyncBridge|grpc' | tail -30 || true")); } catch (e) { }
   try { console.log('diag pidof : ' + sh('adb shell pidof ' + PKGA + ' ; adb shell pidof ' + PKGB + ' || true')); } catch (e) { }
+  /* Processus disparu sans entree au tampon crash : le tampon SYSTEME dit qui l'a tue
+     (lowmemorykiller / am_kill / am_proc_died / ANR). Et la pression memoire reelle. */
+  try { console.log('diag systeme (tueries) :\n' + sh("adb logcat -d -b system -t 800 | grep -iE 'lowmemory|lmk|am_kill|am_proc_died|killed|ANR in|Out of memory' | tail -40 || true")); } catch (e) { }
+  try { console.log('diag meminfo :\n' + sh("adb shell cat /proc/meminfo | head -6 || true")); } catch (e) { }
+  try { console.log('diag oom :\n' + sh("for p in " + PKGA + " " + PKGB + "; do pid=$(adb shell pidof $p || true); if [ -n \"$pid\" ]; then echo \"$p pid=$pid oom_adj=$(adb shell cat /proc/$pid/oom_adj 2>/dev/null) oom_score=$(adb shell cat /proc/$pid/oom_score 2>/dev/null)\"; else echo \"$p ABSENT\"; fi; done")); } catch (e) { }
   // Gels WebView : distinguer boucle active (applicatif) et renderer bloqué à l'arrêt (environnement).
   try { console.log('diag top :\n' + sh('adb shell top -b -n 2 -d 2 -m 15 | grep -E "akiletour|PID|zygote" || true')); } catch (e) { }
   try { console.log('diag etats :\n' + sh("adb shell ps -A -o PID,STAT,NAME | grep -E 'akiletour|webview' || true")); } catch (e) { }
