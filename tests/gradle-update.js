@@ -31,6 +31,15 @@ async function cdp() {
     sock = sh("adb shell cat /proc/net/unix | grep '" + (i < 15 ? 'webview_devtools_remote_' + apid + '$' : 'webview_devtools_remote_') + "' | awk '{print $NF}' | head -1 || true").replace('@', '');
     if (!sock) await sleep(1);
   }
+  if (sock === '') {
+    /* Disparition ou demarrage manque : le tampon SYSTEME dit qui a tue le processus
+       (lowmemorykiller / am_kill / ANR) ; crash et meminfo completent. */
+    try { console.log('diag pidof : [' + sh('adb shell pidof app.akiletour || true') + ']'); } catch (e) { }
+    try { console.log('diag systeme (tueries) :\n' + sh("adb logcat -d -b system -t 800 | grep -iE 'lowmemory|lmk|am_kill|am_proc_died|killed|ANR in|Out of memory' | tail -30 || true")); } catch (e) { }
+    try { console.log('diag crash :\n' + sh('adb logcat -d -b crash | tail -20 || true')); } catch (e) { }
+    try { console.log('diag meminfo :\n' + sh('adb shell cat /proc/meminfo | head -6 || true')); } catch (e) { }
+    try { console.log('diag logcat app :\n' + sh("adb logcat -d -t 300 | grep -iE 'akiletour|AndroidRuntime|SyncBridge|firebase' | tail -20 || true")); } catch (e) { }
+  }
   ok(sock !== '', 'WebView pilotable (' + sock + ')');
   sh('adb forward tcp:9222 localabstract:' + sock);
   let page = null;

@@ -424,15 +424,16 @@ async function diag() {
   ok(auteurServ3 === uidB, 'hors ligne : le document confirme cote serveur est signe de l\'uid de B');
   await attend(cA, `${NBHIST} === 3`, 'tour hors ligne recu chez A au retour du reseau', 180);
   ok(true, 'hors ligne : au retour du reseau, A recoit le tour confirme (ecoute retablie d\'elle-meme)');
+  /* Fin de l\'attente au bon moment, AVANT la comparaison finale : l\'echo confirme de B
+     (changement de metadonnee seule, aucune autre ecriture) peut arriver apres celui de A. */
+  await attend(cB, `(window.__akApp.getState().tours[0].history[2]||{}).syncAttente !== true`, 'marqueur d\'attente leve apres confirmation serveur', 120);
+  ok(true, 'hors ligne : le marqueur d\'attente disparait quand le serveur confirme (echo confirme, hasPendingWrites faux, changement de metadonnee seule)');
   const hAhl = await cA.ev(`JSON.stringify(window.__akApp.getState().tours[0].history)`);
   const hBhl = await cB.ev(`JSON.stringify(window.__akApp.getState().tours[0].history)`);
   console.log('preuve hors ligne hA : ' + String(hAhl).slice(0, 400));
   console.log('preuve hors ligne hB : ' + String(hBhl).slice(0, 400));
   ok(canon(hAhl) === canon(hBhl), 'hors ligne : historiques identiques au contenu apres confirmation serveur (aucun doublon de la file)');
   ok((await cA.ev(`(window.__akApp.getState().tours[0].history[2]||{}).auteur || ''`)) === uidB, 'hors ligne : le tour recu par A est signe de l\'uid de B');
-  /* Fin de l\'attente au bon moment : une fois le serveur confirmé, le marqueur disparait. */
-  await attend(cB, `(window.__akApp.getState().tours[0].history[2]||{}).syncAttente !== true`, 'marqueur d\'attente leve apres confirmation serveur', 90);
-  ok(true, 'hors ligne : le marqueur d\'attente disparait quand le serveur confirme (echo confirme, hasPendingWrites faux)');
   await aller(cB, 'cal', (await cB.ev(`window.__akApp.getState().tours[0].id`)));
   ok((await cB.ev(`!document.querySelector('.case[data-i="2"].attente')`)) === true, 'hors ligne : le marqueur visible « attente » a disparu du calendrier apres confirmation');
   await shot('08-horsligne-retabli.png', PKGB);
