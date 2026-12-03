@@ -454,6 +454,22 @@
 
   /* ---- Dialogues des parcours ---- */
   /* ---- Assistant pas à pas (captures d'écran de la console) ---- */
+  /* Liens vers la console et boutons « Copier » (délégation de clic, un seul écouteur). */
+  var LIENS_OK = /^https:\/\/console\.(firebase|cloud)\.google\.com\//;
+  function lien(url, texte) { return '<a href="' + esc(url) + '" data-ext="' + esc(url) + '" style="font-weight:700;color:#1565c0;text-decoration:underline">' + esc(texte) + ' ↗</a>'; }
+  function cp(val, label) { return '<button type="button" data-cp="' + esc(val) + '" style="margin:2px 0 2px 6px;padding:4px 10px;border-radius:8px;border:1.5px solid #00838f;background:#fff;color:#006064;font:inherit;font-size:.9em;font-weight:700;min-width:84px;min-height:36px">' + esc(label || 'Copier') + '</button>'; }
+  function valCp(val) { return '<div style="margin:4px 0 8px;padding:6px 8px;border:1px dashed rgba(0,0,0,.3);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:8px"><code style="word-break:break-all">' + esc(val) + '</code>' + cp(val, 'Copier') + '</div>'; }
+  function consoleUrl(chemin, id) { return 'https://console.firebase.google.com/' + (id ? 'project/' + id + '/' + chemin : ''); }
+  function cloudKeys(id) { return 'https://console.cloud.google.com/apis/credentials' + (id ? '?project=' + id : ''); }
+  if (typeof document !== 'undefined') document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-ext],[data-cp]') : null;
+    if (!t) return;
+    e.preventDefault();
+    if (t.hasAttribute('data-cp')) { A().copyText(t.getAttribute('data-cp')); return; }
+    var u = t.getAttribute('data-ext');
+    if (!LIENS_OK.test(u)) return;
+    if (window.Android && Android.openUrl) Android.openUrl(u); else window.open(u, '_blank', 'noopener');
+  });
   var wiz = {};
   function imgG(nom, alt) {
     return '<img src="guide/' + nom + '" alt="' + esc(alt) + '" style="display:block;width:100%;height:auto;margin:8px 0;border:1px solid rgba(0,0,0,.15);border-radius:8px">';
@@ -461,13 +477,13 @@
   /* Étapes console, communes au guide et à la création (cas « projet à créer »). */
   function etapesConsole() {
     return [
-      { t: 'Le projet Firebase', h: '<p style="margin:0 0 8px">Sur <b>console.firebase.google.com</b> (ton compte Google) : <b>Créer un projet</b>, donne-lui un nom (ex. « Akiletour »). Aucun compte de facturation : le plan Spark est gratuit.</p><p style="margin:0">Sur téléphone, si une fenêtre « Cloud Shell » s\'ouvre : <b>Annuler</b>.</p>' + imgG('etape1-nom-projet.jpg', 'Créer un projet : le nom') },
+      { t: 'Le projet Firebase', h: '<p style="margin:0 0 8px">Ouvre la console : ' + lien(consoleUrl(), 'console.firebase.google.com') + ' (ton compte Google), puis <b>Créer un projet</b> et donne-lui ce nom :</p>' + valCp('Akiletour') + '<p style="margin:0 0 8px"> Aucun compte de facturation : le plan Spark est gratuit.</p><p style="margin:0">Sur téléphone, si une fenêtre « Cloud Shell » s\'ouvre : <b>Annuler</b>.</p>' + imgG('etape1-nom-projet.jpg', 'Créer un projet : le nom') },
       { t: 'Assistance IA', h: '<p style="margin:0">Laisse Gemini <b>désactivé</b> (non nécessaire), puis <b>Continuer</b>.</p>' + imgG('etape2-gemini-off.jpg', 'Gemini désactivé') },
       { t: 'Google Analytics', h: '<p style="margin:0">Désactive <b>Google Analytics</b> (non nécessaire), puis <b>Créer un projet</b>.</p>' + imgG('etape3-analytics-off.jpg', 'Analytics désactivé') },
-      { t: 'L\'appli Android', h: '<p style="margin:0 0 8px"><b>Paramètres du projet → Paramètres généraux</b> (roue crantée), section <b>Vos applications</b> : <b>Ajoutez une application</b>, icône <b>Android</b>.</p><p style="margin:0">Nom du package : <b>app.akiletour.test</b>, pseudo « Akiletour test ». Le champ SHA-1 reste <b>vide</b>, puis « Enregistrer l\'application ».</p>' + imgG('parametres-applications.jpg', 'Bouton Ajoutez une application') + imgG('ajouter-app-android.jpg', 'Formulaire de l\'appli Android') },
-      { t: 'La connexion anonyme', h: '<p style="margin:0"><b>Authentication</b> : <b>Commencer</b>, choisis <b>Anonyme</b>, active l\'interrupteur, <b>Enregistrer</b>.</p>' + imgG('auth-anonyme.jpg', 'Activer la connexion anonyme') },
-      { t: 'La base Firestore', h: '<p style="margin:0">Menu <b>Bases de données</b> : choisis <b>Firestore</b> (pas Realtime Database), <b>Créer une base de données</b> : « Standard », <b>mode production</b>, région <b>eur3</b> (Europe).</p>' + imgG('menu-bases-de-donnees.jpg', 'Choisir Firestore dans le menu') },
-      { t: 'Les 3 valeurs de configuration', h: '<p style="margin:0 0 8px"><b>ID du projet</b> et <b>ID de l\'application</b> : Paramètres du projet → Paramètres généraux (l\'ID de l\'application est sous « Vos applications »).</p><p style="margin:0"><b>Clé API</b> : sur <b>console.cloud.google.com</b> (même compte Google) : « API et services » → <b>Identifiants</b> → ligne « Android key » → <b>Afficher la clé</b>.</p>' + imgG('parametres-generaux.jpg', 'Paramètres généraux du projet') + imgG('cloud-cles-api.jpg', 'La clé API dans les identifiants') }
+      { t: 'L\'appli Android', h: '<p style="margin:0 0 8px"><b>Paramètres du projet → Paramètres généraux</b> (roue crantée), section <b>Vos applications</b> : <b>Ajoutez une application</b>, icône <b>Android</b>.</p><p style="margin:0">Nom du package à saisir :</p>' + valCp('app.akiletour.test') + '<p style="margin:0 0 8px">Pseudo de l\'application :</p>' + valCp('Akiletour test') + '<p style="margin:0">Le champ SHA-1 reste <b>vide</b>, puis « Enregistrer l\'application ».</p>' + imgG('parametres-applications.jpg', 'Bouton Ajoutez une application') + imgG('ajouter-app-android.jpg', 'Formulaire de l\'appli Android') },
+      { t: 'La connexion anonyme', h: '<p style="margin:0"><b>Authentication</b> (' + lien(consoleUrl(), 'ouvrir la console') + ') : <b>Commencer</b>, choisis <b>Anonyme</b>, active l\'interrupteur, <b>Enregistrer</b>.</p>' + imgG('auth-anonyme.jpg', 'Activer la connexion anonyme') },
+      { t: 'La base Firestore', h: '<p style="margin:0">Menu <b>Bases de données</b> : choisis <b>Firestore</b> (pas Realtime Database), <b>Créer une base de données</b> : « Standard », <b>mode production</b>, région :</p>' + valCp('eur3') + '<p style="margin:0">(eur3 = Europe)</p>' + imgG('menu-bases-de-donnees.jpg', 'Choisir Firestore dans le menu') },
+      { t: 'Où trouver les 3 valeurs', h: '<p style="margin:0 0 8px">Tu vas recopier <b>3 valeurs</b> à l\'étape suivante. Ouvre ' + lien(consoleUrl(), 'la console Firebase') + ' et ' + lien(cloudKeys(), 'la page des clés Google Cloud') + ' (même compte Google). Les voici une par une :</p><ol style="margin:0 0 8px;padding-left:20px"><li><b>ID du projet</b> : console Firebase → roue crantée → <b>Paramètres du projet</b> → <b>Paramètres généraux</b>, ligne « ID du projet » (minuscules et tirets, ex. akiletour-1a2b3).</li><li><b>ID de l\'application</b> : même page, tout en bas dans <b>Vos applications</b> (appli Android) : ligne « ID de l\'application », de la forme <b>1:123456789:android:abc123…</b></li></ol>' + imgG('parametres-generaux.jpg', 'Paramètres généraux du projet') + '<ol start="3" style="margin:0 0 8px;padding-left:20px"><li><b>Clé API</b> : sur <b>console.cloud.google.com</b> (même compte Google, même projet) → « API et services » → <b>Identifiants</b> → ligne « Android key » → <b>Afficher la clé</b>. Elle commence par <b>AIza</b>.</li></ol>' + imgG('cloud-cles-api.jpg', 'La clé API dans les identifiants') + '<p style="margin:0">Astuce : appui long sur une valeur pour la copier, puis colle-la dans le champ correspondant.</p>' }
     ];
   }
   function choixProjet(titre, suite) {
@@ -479,12 +495,34 @@
         { label: 'Projet déjà prêt', keep: true, fn: function () { suite('pret'); } }]);
   }
   function dlgCreer() {
-    wiz = { choix: null, cfgTxt: '', cfg: null, nomg: '', nomm: '' };
+    wiz = { choix: null, vals: { p: '', a: '', k: '' }, cfgTxt: '', cfg: null, nomg: '', nomm: '' };
     choixProjet('Créer un groupe', function (c) { wiz.choix = c; wizCreer(0); });
   }
   function wizCons() { var c = etapesConsole(); return wiz.choix === 'nouveau' ? c : [c[c.length - 1]]; }
   function wizCreerTotal() { return wizCons().length + 2; }
   function wizRetourChoix() { choixProjet('Créer un groupe', function (c) { wiz.choix = c; wizCreer(0); }); }
+  function lireChamps() {
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    wiz.vals = { p: g('sy-vp'), a: g('sy-va'), k: g('sy-vk') };
+    var t = document.getElementById('sy-cfg'); wiz.cfgTxt = t ? t.value : wiz.cfgTxt;
+  }
+  /* Vérifie le format des 3 valeurs ; affiche ✓ / message sous chaque champ ; renvoie la config si tout est bon. */
+  function validerValeurs(v, strict) {
+    var regles = [
+      ['sy-vp', v.p, /^[a-z][a-z0-9\-]{4,28}[a-z0-9]$/, 'L\'ID du projet : minuscules, chiffres et tirets (ex. akiletour-1a2b3).'],
+      ['sy-va', v.a, /^\d+:\d+:android:[0-9a-f]+$/, 'Forme attendue : 1:123456789:android:abc123… (appli Android, pas Web).'],
+      ['sy-vk', v.k, /^AIza[0-9A-Za-z_\-]{20,}$/, 'La clé API commence par AIza et ne contient aucun espace.']
+    ], bon = true;
+    regles.forEach(function (r) {
+      var m = document.getElementById(r[0] + '-m'), okf = r[2].test(r[1]);
+      if (!okf) bon = false;
+      if (m) { m.style.color = !r[1] ? '' : (okf ? '#2e7d32' : '#b71c1c'); m.textContent = !r[1] ? '' : (okf ? '✓ Valeur reconnue' : r[3]); }
+    });
+    var lz = document.getElementById('sy-liens');
+    if (lz) lz.innerHTML = regles[0][2].test(v.p) ? 'Liens directs pour ton projet : ' + lien(consoleUrl('settings/general', v.p), 'Paramètres généraux') + ' · ' + lien(cloudKeys(v.p), 'Clés API') : '';
+    if (!bon) { if (strict) A().toast('Vérifie les 3 valeurs (ou colle le bloc complet)'); return null; }
+    return emu({ apiKey: v.k, appId: v.a, projectId: v.p });
+  }
   function wizCreer(i) {
     var cons = wizCons(), total = cons.length + 2;
     if (i < cons.length) {
@@ -497,17 +535,42 @@
       return;
     }
     if (i === cons.length) {
-      A().dialog('Étape ' + (i + 1) + '/' + total + ' — La configuration',
-        '<div class="note" style="margin:0 0 8px;line-height:1.45"><p style="margin:0">Colle <b>les 3 valeurs</b> (clé API, ID de l\'application, ID du projet — une par ligne, avec ou sans leur nom) ou tout le contenu du fichier <b>google-services.json</b>. Le téléchargement du fichier échoue souvent sur téléphone : les 3 valeurs suffisent.</p></div>' +
-        '<textarea id="sy-cfg" rows="5" aria-label="Configuration du projet">' + esc(wiz.cfgTxt) + '</textarea>',
+      var v = wiz.vals || (wiz.vals = { p: '', a: '', k: '' });
+      var fld = function (id, lib, ph, val) { return '<div class="sec-t">' + lib + '</div><input type="text" id="' + id + '" value="' + esc(val) + '" placeholder="' + ph + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + lib + '"><div id="' + id + '-m" class="note" style="margin:2px 0 0;min-height:16px"></div>'; };
+      A().dialog('Étape ' + (i + 1) + '/' + total + ' — Tes 3 valeurs',
+        '<div class="note" style="margin:0 0 4px;line-height:1.45"><p style="margin:0">Renseigne les 3 valeurs vues à l\'étape précédente. Chaque champ est vérifié pendant la saisie.</p></div>' +
+        fld('sy-vp', 'ID du projet', 'ex. akiletour-1a2b3', v.p) + fld('sy-va', 'ID de l\'application', '1:123456789:android:abc123…', v.a) + fld('sy-vk', 'Clé API', 'AIza…', v.k) + '<div id="sy-liens" class="note" style="margin:6px 0 0;line-height:1.8"></div>' +
+        '<div class="sec-t">Ou importe le fichier google-services.json</div><div class="note" style="margin:0 0 4px">Sélectionne le fichier téléchargé depuis la console : les 3 valeurs sont lues automatiquement.</div><label style="display:inline-block;margin:2px 0 6px;padding:8px 14px;border-radius:8px;border:1.5px solid #00838f;color:#006064;font-weight:700;background:#fff">Choisir le fichier…<input type="file" id="sy-file" accept=".json,application/json,text/plain,*/*" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="sy-file-m" class="note" style="margin:0 0 4px;min-height:16px"></div>' +
+        '<div class="sec-t">Ou colle tout d\'un coup</div><div class="note" style="margin:0 0 4px">Les 3 valeurs (une par ligne) ou le contenu de google-services.json (son téléchargement échoue souvent sur téléphone : les 3 valeurs suffisent).</div>' +
+        '<textarea id="sy-cfg" rows="3" aria-label="Configuration du projet">' + esc(wiz.cfgTxt) + '</textarea>',
         [{ label: 'Annuler', cls: 'sec' },
-          { label: 'Précédent', cls: 'sec', keep: true, fn: function () { wiz.cfgTxt = document.getElementById('sy-cfg').value; if (i > 0) wizCreer(i - 1); else wizRetourChoix(); } },
-          { label: 'Suivant', keep: true, fn: function () {
-            wiz.cfgTxt = document.getElementById('sy-cfg').value;
-            var cfg = lireConfig(wiz.cfgTxt);
-            if (!cfg) { A().toast('Configuration non reconnue : colle les trois valeurs ou le bloc google-services.json'); return; }
+          { label: 'Précédent', cls: 'sec', keep: true, fn: function () { lireChamps(); if (i > 0) wizCreer(i - 1); else wizRetourChoix(); } },
+          { label: 'Vérifier et continuer', keep: true, fn: function () {
+            lireChamps();
+            var cfg = wiz.cfgTxt.trim() ? lireConfig(wiz.cfgTxt) : validerValeurs(wiz.vals, true);
+            if (!cfg) { if (wiz.cfgTxt.trim()) A().toast('Configuration non reconnue : colle les trois valeurs ou le bloc google-services.json'); return; }
             wiz.cfg = cfg; wizCreer(i + 1);
           } }]);
+      ['sy-vp', 'sy-va', 'sy-vk'].forEach(function (id) { var el = document.getElementById(id); if (el) { el.addEventListener('input', function () { lireChamps(); validerValeurs(wiz.vals, false); }); } });
+      var fi = document.getElementById('sy-file');
+      if (fi) fi.addEventListener('change', function () {
+        var f = fi.files && fi.files[0], m = document.getElementById('sy-file-m');
+        if (!f) return;
+        if (f.size > 262144) { m.style.color = '#b71c1c'; m.textContent = 'Fichier trop gros pour être un google-services.json.'; return; }
+        var rd = new FileReader();
+        rd.onload = function () {
+          var cfg = lireConfig(String(rd.result || ''));
+          if (!cfg) { m.style.color = '#b71c1c'; m.textContent = 'Ce fichier ne contient pas de configuration Firebase reconnue (attendu : google-services.json de l\'appli Android).'; return; }
+          wiz.vals = { p: cfg.projectId, a: cfg.appId, k: cfg.apiKey }; wiz.cfgTxt = '';
+          ['sy-vp:p', 'sy-va:a', 'sy-vk:k'].forEach(function (x) { var q = x.split(':'); document.getElementById(q[0]).value = wiz.vals[q[1]]; });
+          document.getElementById('sy-cfg').value = '';
+          validerValeurs(wiz.vals, false);
+          m.style.color = '#2e7d32'; m.textContent = '✓ ' + f.name + ' importé : les 3 valeurs ci-dessus sont remplies.';
+        };
+        rd.onerror = function () { m.style.color = '#b71c1c'; m.textContent = 'Lecture du fichier impossible.'; };
+        rd.readAsText(f);
+      });
+      validerValeurs(wiz.vals, false);
       return;
     }
     A().dialog('Étape ' + total + '/' + total + ' — Ton groupe et toi',
@@ -524,7 +587,7 @@
   function dlgRegles(cfg, nomg, nomm) {
     var code = codeSur(20); if (!code) return;
     A().dialog('Dernière étape console : les règles', '<div class="note" style="margin:0;line-height:1.45">' +
-      '<p style="margin:0 0 8px">Dans Firestore, onglet <b>Règles</b> : remplace tout par le texte ci-dessous (il contient le code d\'installation généré pour ton groupe), puis <b>Publier</b>. Tu n\'as rien à inventer ni à recopier à la main.</p></div>' +
+      '<p style="margin:0 0 8px">Dans Firestore, onglet <b>Règles</b> : remplace tout par le texte ci-dessous (il contient le code d\'installation généré pour ton groupe), puis <b>Publier</b>. Tu n\'as rien à inventer ni à recopier à la main.</p><p style="margin:0 0 8px">' + lien(consoleUrl('firestore/rules', cfg.projectId), 'Ouvrir l\'onglet Règles de ton projet') + '</p></div>' +
       '<textarea id="sy-rules" rows="8" readonly aria-label="Règles de sécurité à publier">' + esc(reglesTexte(code)) + '</textarea>',
       [{ label: 'Retour', cls: 'sec', keep: true, fn: function () { wizCreer(wizCreerTotal() - 1); } },
         { label: 'Copier les règles', keep: true, fn: function () { A().copyText(reglesTexte(code)); } },

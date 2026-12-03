@@ -19,6 +19,8 @@ import android.util.Log;
 /** Coque minimale : une WebView qui charge l'application hors ligne (assets/index.html). */
 public class MainActivity extends Activity {
     private WebView web;
+    private ValueCallback<android.net.Uri[]> choixFichier;
+    private static final int REQ_FICHIER = 4711;
 
     /** Pont JavaScript : copier, partager, garder l'écran allumé. */
     public class Bridge {
@@ -29,6 +31,20 @@ public class MainActivity extends Activity {
                 i.setType("text/plain"); i.putExtra(android.content.Intent.EXTRA_TEXT, text);
                 startActivity(android.content.Intent.createChooser(i, "Exporter Akiletour?"));
             }});
+        }
+        /** Ouvre une page de console dans le navigateur : liste blanche stricte (https, consoles Google/Firebase). */
+        @JavascriptInterface
+        public boolean openUrl(final String url) {
+            try {
+                final android.net.Uri u = android.net.Uri.parse(url);
+                String h = u.getHost();
+                if (!"https".equals(u.getScheme()) || h == null) return false;
+                if (!(h.equals("console.firebase.google.com") || h.equals("console.cloud.google.com"))) return false;
+                runOnUiThread(new Runnable() { public void run() {
+                    try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                }});
+                return true;
+            } catch (Exception e) { return false; }
         }
         @JavascriptInterface
         public void copy(final String text) {
@@ -102,6 +118,20 @@ public class MainActivity extends Activity {
                 Log.i("akiletour", "page chargee : " + url);
             }
         });
+        /* Sélecteur de fichier système (import de google-services.json) : un seul fichier, lu côté page. */
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
+                if (choixFichier != null) choixFichier.onReceiveValue(null);
+                choixFichier = cb;
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                    i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(android.content.Intent.createChooser(i, "Choisir google-services.json"), REQ_FICHIER);
+                } catch (Exception e) { choixFichier = null; cb.onReceiveValue(null); return false; }
+                return true;
+            }
+        });
         /* Android 15+ (cible 35 et plus) dessine l'application sous les barres système :
            on réserve la place des barres, de l'encoche et du clavier avec un conteneur crème. */
         final FrameLayout root = new FrameLayout(this);
@@ -145,6 +175,16 @@ public class MainActivity extends Activity {
                 if (!"true".equals(v)) finish();
             }
         });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FICHIER || choixFichier == null) return;
+        android.net.Uri[] r = null;
+        if (res == RESULT_OK && data != null && data.getData() != null) r = new android.net.Uri[] { data.getData() };
+        choixFichier.onReceiveValue(r);
+        choixFichier = null;
     }
 
     @Override

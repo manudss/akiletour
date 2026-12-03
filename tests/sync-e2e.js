@@ -217,7 +217,7 @@ async function diag() {
   await clic(cA, clicDlg('Suivant'), 'vers la configuration');
   await attend(cA, `!!document.querySelector('#sy-cfg')`, 'dialogue de creation');
   ok((await cA.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true, 'A : configuration emulateur collee (demo-akiletour -> emulateur local)');
-  await clic(cA, clicDlg('Suivant'), 'vers nom du groupe');
+  await clic(cA, clicDlg('Vérifier et continuer'), 'vers nom du groupe');
   await attend(cA, `!!document.querySelector('#sy-nomg')`, 'etape nom du groupe');
   ok((await cA.ev(champ('#sy-nomg', 'Famille'))) === true
     && (await cA.ev(champ('#sy-nomm', 'Admin'))) === true, 'A : nom du groupe et prenom');
