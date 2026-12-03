@@ -418,10 +418,11 @@
     }
     if (!st.actif || !st.groupe) {
       h += '<p class="note">La synchro est facultative. Sans elle, tout reste sur ce téléphone et l\'appli n\'utilise pas Internet.</p>' +
-        '<p class="note">Avec elle, un groupe (une famille, des colocataires) partage des roues entre ses téléphones : chacun voit les tours validés des autres en direct. Un membre du groupe crée un projet Firebase gratuit et suit le guide pas à pas. L\'appli n\'embarque aucune clé par défaut.</p>';
+        '<p class="note">Avec elle, un groupe (une famille, des colocataires) partage des roues entre ses téléphones : chacun voit les tours validés des autres en direct. Pour cet essai, le projet Firebase de test est déjà prêt : ouvre le « Guide de test pas à pas » ci-dessous. L\'appli n\'embarque aucune clé par défaut.</p>';
       if (st.erreur === 'identite') h += '<p class="note" style="color:#b71c1c">Ce téléphone n\'est plus reconnu comme membre du groupe (application réinstallée ou données effacées). Demande une nouvelle invitation.</p>';
       h += '<button class="fab" data-act="sycreer">Créer un groupe (organisateur)</button>' +
-        '<button class="fab sec" data-act="syrejoindre">Rejoindre un groupe</button>';
+        '<button class="fab sec" data-act="syrejoindre">Rejoindre un groupe</button>' +
+        '<button class="fab sec" data-act="syguide">Guide de test pas à pas</button>';
       A().setApp(h); return;
     }
     h += '<div class="card2"><b>' + esc(st.groupe.nom) + '</b><p class="note" style="margin:6px 0 0">Membre : ' + esc(st.moi.nom) + (st.moi.role === 'organisateur' ? ' (organisateur)' : '') + (st.erreur ? ' · <span style="color:#b71c1c">connexion en échec (' + esc(st.erreur) + '), nouvel essai au prochain lancement</span>' : '') + '</p></div>';
@@ -433,6 +434,7 @@
     h += '<button class="fab" data-act="syinviter">Inviter un proche</button>' +
       '<button class="fab sec" data-act="symembres">Actualiser la liste</button>' +
       '<p class="note">Les roues se partagent depuis l\'écran Réglages de chaque roue (section « Partage avec le groupe »).</p>' +
+      '<button class="fab sec" data-act="syguide">Guide de test pas à pas</button>' +
       '<button class="fab sec" data-act="syquitter">Quitter le groupe</button>' +
       '<button class="fab warn" data-act="systop">Désactiver la synchro sur ce téléphone</button>';
     A().setApp(h);
@@ -539,6 +541,22 @@
     });
   }
 
+  /* ---- Guide de test pas à pas (version de démonstration synchro) ---- */
+  function dlgGuide() {
+    A().dialog('Guide de test pas à pas', '<div class="note" style="margin:0;line-height:1.5;max-height:62vh;overflow:auto">' +
+      '<p style="margin:0 0 8px">Cette appli « Akiletour test » s\'installe <b>à côté</b> de la version officielle, sans y toucher. Il faut <b>deux téléphones Android</b> : installe l\'APK sur les deux depuis la pré-release GitHub (lien reçu par message).</p>' +
+      '<p style="margin:0 0 8px">Le <b>projet Firebase de test est déjà prêt</b> (akiletour-proto-synchro, plan gratuit Spark, base en Europe) : rien à créer, rien à payer.</p>' +
+      '<p style="margin:0 0 8px"><b>1. Téléphone A :</b> « Créer un groupe (organisateur) ». L\'appli affiche les règles de sécurité : « Copier les règles ».</p>' +
+      '<p style="margin:0 0 8px"><b>2. Console Firebase</b> (console.firebase.google.com, projet akiletour-proto-synchro, Firestore Database, onglet <b>Règles</b>) : remplace tout par ce texte, puis <b>Publier</b>. Rien à inventer ni à recopier à la main.</p>' +
+      '<p style="margin:0 0 8px"><b>3. Configuration :</b> dans Paramètres du projet, Vos applications, « Akiletour test » : télécharge google-services.json, ouvre le fichier, copie tout le contenu et colle-le dans l\'appli quand elle le demande.</p>' +
+      '<p style="margin:0 0 8px"><b>4.</b> « Règles publiées : tester et créer » : le groupe est créé.</p>' +
+      '<p style="margin:0 0 8px"><b>5. Téléphone B :</b> « Rejoindre un groupe » avec le texte d\'invitation ou le QR code envoyé par A.</p>' +
+      '<p style="margin:0 0 8px"><b>Essayer :</b> A crée une roue et la partage (Réglages de la roue, « Partage avec le groupe ») ; B la voit apparaître. A valide un tour : il apparaît chez B. B marque une personne absente : A le voit. Coupe le wifi de B, valide un tour, remets le wifi : la synchro rattrape toute seule.</p>' +
+      '<p style="margin:0"><b>Normal pendant l\'essai :</b> le badge « · attente » peut être tronqué et deux cartes peuvent se chevaucher : défauts visuels connus, sans effet sur la synchro. Un téléphone réinstallé redevient un nouveau membre : nouvelle invitation nécessaire.</p>' +
+      '</div>',
+      [{ label: 'Fermer', cls: 'sec' }]);
+  }
+
   /* ---- Section « Partage avec le groupe » de l'écran Réglages d'une roue ---- */
   function partageSection(t) {
     if (!PONT || !st.actif || !st.groupe) return '';
@@ -574,6 +592,7 @@
   function action(a, el, t) {
     if (a === 'sycreer') dlgCreer();
     else if (a === 'syrejoindre') dlgRejoindre();
+    else if (a === 'syguide') dlgGuide();
     else if (a === 'syinviter') dlgInviter();
     else if (a === 'symembres') rafraichirMembres().then(function () { A().render(); });
     else if (a === 'syexclure') {
