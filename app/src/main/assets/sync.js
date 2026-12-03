@@ -73,6 +73,18 @@
     var g = function (nom) { var m = t.match(new RegExp('(?:' + nom + ')\\s*[=:]\\s*["\']?([A-Za-z0-9_\\-:.]+)')); return m && m[1]; };
     var apiKey = g('apiKey|api_key|current_key'), appId = g('appId|mobilesdk_app_id|app_id'), projectId = g('projectId|project_id');
     if (apiKey && appId && projectId) return emu({ apiKey: apiKey, appId: appId, projectId: projectId });
+    /* Trois lignes « nues » (une valeur par ligne, sans nom) : la clé commence par AIza,
+       l'ID d'application ressemble à 1:123:android:abc, la ligne restante est l'ID du projet. */
+    var lignes = t.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    if (lignes.length === 3) {
+      var ck = null, ca = null, cp = null;
+      lignes.forEach(function (l) {
+        if (/^AIza[0-9A-Za-z_\-]+$/.test(l)) ck = l;
+        else if (/^\d+:\d+:android:[0-9a-f]+$/.test(l)) ca = l;
+        else if (/^[a-z][a-z0-9\-]*[a-z0-9]$/.test(l)) cp = l;
+      });
+      if (ck && ca && cp) return emu({ apiKey: ck, appId: ca, projectId: cp });
+    }
     return null;
   }
   /* Un projet « demo-* » n'existe que sur l'émulateur Firebase (les vrais projets ne peuvent pas
@@ -418,7 +430,7 @@
     }
     if (!st.actif || !st.groupe) {
       h += '<p class="note">La synchro est facultative. Sans elle, tout reste sur ce téléphone et l\'appli n\'utilise pas Internet.</p>' +
-        '<p class="note">Avec elle, un groupe (une famille, des colocataires) partage des roues entre ses téléphones : chacun voit les tours validés des autres en direct. Pour cet essai, le projet Firebase de test est déjà prêt : ouvre le « Guide de test pas à pas » ci-dessous. L\'appli n\'embarque aucune clé par défaut.</p>';
+        '<p class="note">Avec elle, un groupe (une famille, des colocataires) partage des roues entre ses téléphones : chacun voit les tours validés des autres en direct. Pour cet essai, ouvre le « Guide de test pas à pas » ci-dessous : il te guide étape par étape, avec captures d\'écran, que le projet Firebase soit déjà prêt ou à créer. L\'appli n\'embarque aucune clé par défaut.</p>';
       if (st.erreur === 'identite') h += '<p class="note" style="color:#b71c1c">Ce téléphone n\'est plus reconnu comme membre du groupe (application réinstallée ou données effacées). Demande une nouvelle invitation.</p>';
       h += '<button class="fab" data-act="sycreer">Créer un groupe (organisateur)</button>' +
         '<button class="fab sec" data-act="syrejoindre">Rejoindre un groupe</button>' +
@@ -441,29 +453,80 @@
   }
 
   /* ---- Dialogues des parcours ---- */
+  /* ---- Assistant pas à pas (captures d'écran de la console) ---- */
+  var wiz = {};
+  function imgG(nom, alt) {
+    return '<img src="guide/' + nom + '" alt="' + esc(alt) + '" style="display:block;width:100%;height:auto;margin:8px 0;border:1px solid rgba(0,0,0,.15);border-radius:8px">';
+  }
+  /* Étapes console, communes au guide et à la création (cas « projet à créer »). */
+  function etapesConsole() {
+    return [
+      { t: 'Le projet Firebase', h: '<p style="margin:0 0 8px">Sur <b>console.firebase.google.com</b> (ton compte Google) : <b>Créer un projet</b>, donne-lui un nom (ex. « Akiletour »). Aucun compte de facturation : le plan Spark est gratuit.</p><p style="margin:0">Sur téléphone, si une fenêtre « Cloud Shell » s\'ouvre : <b>Annuler</b>.</p>' + imgG('etape1-nom-projet.jpg', 'Créer un projet : le nom') },
+      { t: 'Assistance IA', h: '<p style="margin:0">Laisse Gemini <b>désactivé</b> (non nécessaire), puis <b>Continuer</b>.</p>' + imgG('etape2-gemini-off.jpg', 'Gemini désactivé') },
+      { t: 'Google Analytics', h: '<p style="margin:0">Désactive <b>Google Analytics</b> (non nécessaire), puis <b>Créer un projet</b>.</p>' + imgG('etape3-analytics-off.jpg', 'Analytics désactivé') },
+      { t: 'L\'appli Android', h: '<p style="margin:0 0 8px"><b>Paramètres du projet → Paramètres généraux</b> (roue crantée), section <b>Vos applications</b> : <b>Ajoutez une application</b>, icône <b>Android</b>.</p><p style="margin:0">Nom du package : <b>app.akiletour.test</b>, pseudo « Akiletour test ». Le champ SHA-1 reste <b>vide</b>, puis « Enregistrer l\'application ».</p>' + imgG('parametres-applications.jpg', 'Bouton Ajoutez une application') + imgG('ajouter-app-android.jpg', 'Formulaire de l\'appli Android') },
+      { t: 'La connexion anonyme', h: '<p style="margin:0"><b>Authentication</b> : <b>Commencer</b>, choisis <b>Anonyme</b>, active l\'interrupteur, <b>Enregistrer</b>.</p>' + imgG('auth-anonyme.jpg', 'Activer la connexion anonyme') },
+      { t: 'La base Firestore', h: '<p style="margin:0">Menu <b>Bases de données</b> : choisis <b>Firestore</b> (pas Realtime Database), <b>Créer une base de données</b> : « Standard », <b>mode production</b>, région <b>eur3</b> (Europe).</p>' + imgG('menu-bases-de-donnees.jpg', 'Choisir Firestore dans le menu') },
+      { t: 'Les 3 valeurs de configuration', h: '<p style="margin:0 0 8px"><b>ID du projet</b> et <b>ID de l\'application</b> : Paramètres du projet → Paramètres généraux (l\'ID de l\'application est sous « Vos applications »).</p><p style="margin:0"><b>Clé API</b> : sur <b>console.cloud.google.com</b> (même compte Google) : « API et services » → <b>Identifiants</b> → ligne « Android key » → <b>Afficher la clé</b>.</p>' + imgG('parametres-generaux.jpg', 'Paramètres généraux du projet') + imgG('cloud-cles-api.jpg', 'La clé API dans les identifiants') }
+    ];
+  }
+  function choixProjet(titre, suite) {
+    A().dialog(titre, '<div class="note" style="margin:0;line-height:1.45">' +
+      '<p style="margin:0 0 8px">La synchro passe par un projet Firebase (plan gratuit Spark, rien à payer).</p>' +
+      '<p style="margin:0">Un projet « prêt » a déjà : l\'appli Android enregistrée, la connexion anonyme activée et la base Firestore créée. Sinon, l\'assistant te guide pour tout créer, captures à l\'appui.</p></div>',
+      [{ label: 'Annuler', cls: 'sec' },
+        { label: 'Je crée le projet', keep: true, fn: function () { suite('nouveau'); } },
+        { label: 'Projet déjà prêt', keep: true, fn: function () { suite('pret'); } }]);
+  }
   function dlgCreer() {
-    A().dialog('Créer un groupe', '<div class="note" style="margin:0;line-height:1.45">' +
-      '<p style="margin:0 0 8px"><b>1.</b> Sur <b>console.firebase.google.com</b> (ton compte Google) : crée un projet, donne-lui un nom. Refuse Google Analytics et l\'assistant Gemini (non nécessaires). Aucun compte de facturation : le projet reste au plan gratuit Spark.</p>' +
-      '<p style="margin:0 0 8px"><b>2.</b> Dans <b>Authentication</b> : Commencer, puis <b>Anonyme</b>, Activer.</p>' +
-      '<p style="margin:0 0 8px"><b>3.</b> Dans <b>Firestore Database</b> : Créer une base, « Standard », « mode production », région Europe (eur3). Rien d\'autre.</p>' +
-      '<p style="margin:0 0 8px"><b>4.</b> Colle ici la configuration du projet (Paramètres du projet, Vos applications, appli Android : le bloc google-services.json ou les trois valeurs clé / identifiants) :</p></div>' +
-      '<textarea id="sy-cfg" rows="5" aria-label="Configuration du projet"></textarea>' +
-      '<div class="sec-t">Nom du groupe</div><input type="text" id="sy-nomg" value="" aria-label="Nom du groupe" placeholder="Famille, Coloc…">' +
-      '<div class="sec-t">Ton prénom dans le groupe</div><input type="text" id="sy-nomm" value="" aria-label="Ton prénom">',
-      [{ label: 'Annuler', cls: 'sec' }, { label: 'Continuer', keep: true, fn: function () {
-        var cfg = lireConfig(document.getElementById('sy-cfg').value);
-        var nomg = document.getElementById('sy-nomg').value.trim(), nomm = document.getElementById('sy-nomm').value.trim();
-        if (!cfg) { A().toast('Configuration non reconnue : colle le bloc google-services.json ou les trois valeurs'); return; }
-        if (!nomg || !nomm) { A().toast('Donne un nom au groupe et ton prénom'); return; }
-        dlgRegles(cfg, nomg, nomm);
-      } }]);
+    wiz = { choix: null, cfgTxt: '', cfg: null, nomg: '', nomm: '' };
+    choixProjet('Créer un groupe', function (c) { wiz.choix = c; wizCreer(0); });
+  }
+  function wizCons() { var c = etapesConsole(); return wiz.choix === 'nouveau' ? c : [c[c.length - 1]]; }
+  function wizCreerTotal() { return wizCons().length + 2; }
+  function wizRetourChoix() { choixProjet('Créer un groupe', function (c) { wiz.choix = c; wizCreer(0); }); }
+  function wizCreer(i) {
+    var cons = wizCons(), total = cons.length + 2;
+    if (i < cons.length) {
+      var e = cons[i];
+      A().dialog('Étape ' + (i + 1) + '/' + total + ' — ' + e.t,
+        '<div class="note" style="margin:0;line-height:1.45">' + e.h + '</div>',
+        [{ label: 'Annuler', cls: 'sec' },
+          { label: 'Précédent', cls: 'sec', keep: true, fn: i > 0 ? function () { wizCreer(i - 1); } : wizRetourChoix },
+          { label: 'Suivant', keep: true, fn: function () { wizCreer(i + 1); } }]);
+      return;
+    }
+    if (i === cons.length) {
+      A().dialog('Étape ' + (i + 1) + '/' + total + ' — La configuration',
+        '<div class="note" style="margin:0 0 8px;line-height:1.45"><p style="margin:0">Colle <b>les 3 valeurs</b> (clé API, ID de l\'application, ID du projet — une par ligne, avec ou sans leur nom) ou tout le contenu du fichier <b>google-services.json</b>. Le téléchargement du fichier échoue souvent sur téléphone : les 3 valeurs suffisent.</p></div>' +
+        '<textarea id="sy-cfg" rows="5" aria-label="Configuration du projet">' + esc(wiz.cfgTxt) + '</textarea>',
+        [{ label: 'Annuler', cls: 'sec' },
+          { label: 'Précédent', cls: 'sec', keep: true, fn: function () { wiz.cfgTxt = document.getElementById('sy-cfg').value; if (i > 0) wizCreer(i - 1); else wizRetourChoix(); } },
+          { label: 'Suivant', keep: true, fn: function () {
+            wiz.cfgTxt = document.getElementById('sy-cfg').value;
+            var cfg = lireConfig(wiz.cfgTxt);
+            if (!cfg) { A().toast('Configuration non reconnue : colle les trois valeurs ou le bloc google-services.json'); return; }
+            wiz.cfg = cfg; wizCreer(i + 1);
+          } }]);
+      return;
+    }
+    A().dialog('Étape ' + total + '/' + total + ' — Ton groupe et toi',
+      '<div class="sec-t">Nom du groupe</div><input type="text" id="sy-nomg" value="' + esc(wiz.nomg) + '" aria-label="Nom du groupe" placeholder="Famille, Coloc…">' +
+      '<div class="sec-t">Ton prénom dans le groupe</div><input type="text" id="sy-nomm" value="' + esc(wiz.nomm) + '" aria-label="Ton prénom">',
+      [{ label: 'Annuler', cls: 'sec' },
+        { label: 'Précédent', cls: 'sec', keep: true, fn: function () { wiz.nomg = document.getElementById('sy-nomg').value; wiz.nomm = document.getElementById('sy-nomm').value; wizCreer(i - 1); } },
+        { label: 'Suivant', keep: true, fn: function () {
+          wiz.nomg = document.getElementById('sy-nomg').value.trim(); wiz.nomm = document.getElementById('sy-nomm').value.trim();
+          if (!wiz.nomg || !wiz.nomm) { A().toast('Donne un nom au groupe et ton prénom'); return; }
+          dlgRegles(wiz.cfg, wiz.nomg, wiz.nomm);
+        } }]);
   }
   function dlgRegles(cfg, nomg, nomm) {
     var code = codeSur(20); if (!code) return;
     A().dialog('Dernière étape console : les règles', '<div class="note" style="margin:0;line-height:1.45">' +
-      '<p style="margin:0 0 8px"><b>5.</b> Dans Firestore, onglet <b>Règles</b> : remplace tout par le texte ci-dessous (il contient le code d\'installation généré pour ton groupe), puis <b>Publier</b>. Tu n\'as rien à inventer ni à recopier à la main.</p></div>' +
+      '<p style="margin:0 0 8px">Dans Firestore, onglet <b>Règles</b> : remplace tout par le texte ci-dessous (il contient le code d\'installation généré pour ton groupe), puis <b>Publier</b>. Tu n\'as rien à inventer ni à recopier à la main.</p></div>' +
       '<textarea id="sy-rules" rows="8" readonly aria-label="Règles de sécurité à publier">' + esc(reglesTexte(code)) + '</textarea>',
-      [{ label: 'Retour', cls: 'sec', keep: true, fn: dlgCreer },
+      [{ label: 'Retour', cls: 'sec', keep: true, fn: function () { wizCreer(wizCreerTotal() - 1); } },
         { label: 'Copier les règles', keep: true, fn: function () { A().copyText(reglesTexte(code)); } },
         { label: 'Règles publiées : tester et créer', cls: 'fab', keep: true, fn: function () { testerEtCreer(cfg, nomg, nomm, code); } }]);
   }
@@ -543,18 +606,26 @@
 
   /* ---- Guide de test pas à pas (version de démonstration synchro) ---- */
   function dlgGuide() {
-    A().dialog('Guide de test pas à pas', '<div class="note" style="margin:0;line-height:1.5;max-height:62vh;overflow:auto">' +
+    A().dialog('Guide de test — 1 : le matériel', '<div class="note" style="margin:0;line-height:1.5">' +
       '<p style="margin:0 0 8px">Cette appli « Akiletour test » s\'installe <b>à côté</b> de la version officielle, sans y toucher. Il faut <b>deux téléphones Android</b> : installe l\'APK sur les deux depuis la pré-release GitHub (lien reçu par message).</p>' +
-      '<p style="margin:0 0 8px">Le <b>projet Firebase de test est déjà prêt</b> (akiletour-proto-synchro, plan gratuit Spark, base en Europe) : rien à créer, rien à payer.</p>' +
-      '<p style="margin:0 0 8px"><b>1. Téléphone A :</b> « Créer un groupe (organisateur) ». L\'appli affiche les règles de sécurité : « Copier les règles ».</p>' +
-      '<p style="margin:0 0 8px"><b>2. Console Firebase</b> (console.firebase.google.com, projet akiletour-proto-synchro, Firestore Database, onglet <b>Règles</b>) : remplace tout par ce texte, puis <b>Publier</b>. Rien à inventer ni à recopier à la main.</p>' +
-      '<p style="margin:0 0 8px"><b>3. Configuration :</b> dans Paramètres du projet, Vos applications, « Akiletour test » : télécharge google-services.json, ouvre le fichier, copie tout le contenu et colle-le dans l\'appli quand elle le demande.</p>' +
-      '<p style="margin:0 0 8px"><b>4.</b> « Règles publiées : tester et créer » : le groupe est créé.</p>' +
-      '<p style="margin:0 0 8px"><b>5. Téléphone B :</b> « Rejoindre un groupe » avec le texte d\'invitation ou le QR code envoyé par A.</p>' +
-      '<p style="margin:0 0 8px"><b>Essayer :</b> A crée une roue et la partage (Réglages de la roue, « Partage avec le groupe ») ; B la voit apparaître. A valide un tour : il apparaît chez B. B marque une personne absente : A le voit. Coupe le wifi de B, valide un tour, remets le wifi : la synchro rattrape toute seule.</p>' +
-      '<p style="margin:0"><b>Normal pendant l\'essai :</b> le badge « · attente » peut être tronqué et deux cartes peuvent se chevaucher : défauts visuels connus, sans effet sur la synchro. Un téléphone réinstallé redevient un nouveau membre : nouvelle invitation nécessaire.</p>' +
-      '</div>',
-      [{ label: 'Fermer', cls: 'sec' }]);
+      '<p style="margin:0">La synchro passe par un projet Firebase (plan gratuit Spark). Deux cas : le projet de test partagé est <b>déjà prêt</b>, ou tu crées <b>ton propre projet</b> — l\'assistant couvre les deux, captures d\'écran à l\'appui.</p></div>',
+      [{ label: 'Fermer', cls: 'sec' },
+        { label: 'Je crée le projet', keep: true, fn: function () { wizGuide('nouveau', 0); } },
+        { label: 'Projet déjà prêt', keep: true, fn: function () { wizGuide('pret', 0); } }]);
+  }
+  function wizGuide(choix, i) {
+    var toutes = etapesConsole(); var cons = choix === 'nouveau' ? toutes : [toutes[toutes.length - 1]];
+    var fin = [
+      { t: 'Téléphone A : créer le groupe', h: '<p style="margin:0 0 8px"><b>1.</b> Dans l\'appli : « Créer un groupe (organisateur) », suis l\'assistant (configuration, nom du groupe, prénom). Il affiche ensuite <b>les règles de sécurité</b> : « Copier les règles ».</p><p style="margin:0 0 8px"><b>2.</b> Console Firebase → Firestore → onglet <b>Règles</b> : remplace tout par ce texte, puis <b>Publier</b>. Rien à inventer ni à recopier à la main.</p><p style="margin:0"><b>3.</b> « Règles publiées : tester et créer » : le groupe est créé.</p>' + imgG('firestore-regles.jpg', 'Onglet Règles de Firestore') },
+      { t: 'Téléphone B : rejoindre', h: '<p style="margin:0 0 8px">A envoie l\'invitation depuis « Inviter un proche » (texte ou QR code).</p><p style="margin:0"><b>B :</b> « Rejoindre un groupe », colle le bloc « akiletour-sync:… » ou scanne le QR, donne son prénom.</p>' },
+      { t: 'Essayer la synchro', h: '<p style="margin:0 0 8px">A crée une roue et la partage (Réglages de la roue, « Partage avec le groupe ») ; B la voit apparaître. A valide un tour : il apparaît chez B. B marque une personne absente : A le voit. Coupe le wifi de B, valide un tour, remets le wifi : la synchro rattrape toute seule.</p><p style="margin:0"><b>Normal pendant l\'essai :</b> le badge « · attente » peut être tronqué et deux cartes peuvent se chevaucher : défauts visuels connus, sans effet sur la synchro. Un téléphone réinstallé redevient un nouveau membre : nouvelle invitation nécessaire.</p>' }
+    ];
+    var etapes = cons.concat(fin), total = etapes.length + 1;
+    var e = etapes[i];
+    var b = [{ label: 'Fermer', cls: 'sec' },
+      { label: 'Précédent', cls: 'sec', keep: true, fn: i > 0 ? function () { wizGuide(choix, i - 1); } : dlgGuide }];
+    if (i < etapes.length - 1) b.push({ label: 'Suivant', keep: true, fn: function () { wizGuide(choix, i + 1); } });
+    A().dialog('Guide — étape ' + (i + 2) + '/' + total + ' : ' + e.t, '<div class="note" style="margin:0;line-height:1.45">' + e.h + '</div>', b);
   }
 
   /* ---- Section « Partage avec le groupe » de l'écran Réglages d'une roue ---- */

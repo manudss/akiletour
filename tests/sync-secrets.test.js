@@ -64,6 +64,19 @@ test('lireConfig : collage « trois valeurs » accepte (espace, deux-points, ret
   }
 });
 
+test('lireConfig : trois lignes nues (sans nom) acceptées, ordre libre', () => {
+  const S = charger(true);
+  const c = S.lireConfig('AIzaSyFakeCle\n1:234:android:abcdef0123\ndemo-akiletour');
+  assert.ok(c, 'trois lignes nues');
+  assert.strictEqual(c.apiKey, 'AIzaSyFakeCle');
+  assert.strictEqual(c.appId, '1:234:android:abcdef0123');
+  assert.strictEqual(c.projectId, 'demo-akiletour');
+  const d = S.lireConfig('demo-akiletour\n1:234:android:abcdef0123\nAIzaSyFakeCle');
+  assert.ok(d, 'ordre libre');
+  assert.strictEqual(d.projectId, 'demo-akiletour');
+  assert.strictEqual(S.lireConfig('valeur1\nvaleur2\nvaleur3'), null, 'trois lignes sans forme reconnue refusées');
+});
+
 test('lireConfig : JSON direct et google-services.json acceptes, rebut refuse', () => {
   const S = charger(true);
   assert.ok(S.lireConfig('{"apiKey":"fake","appId":"1:1:android:demo","projectId":"demo-akiletour"}'));
