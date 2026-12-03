@@ -90,6 +90,27 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/release/app-release.aab
+      - name: APK de test distinct (installable à côté de la release)
+        run: |
+          sed -i 's/android:label="Akiletour?"/android:label="Akiletour test"/' app/src/main/AndroidManifest.xml
+          grep -q 'android:label="Akiletour test"' app/src/main/AndroidManifest.xml
+          gradle --no-daemon -PversionCode=200003 -PversionName=test-synchro -PappId=app.akiletour.test assembleRelease
+          BT="$ANDROID_HOME/build-tools/36.0.0"; APK=app/build/outputs/apk/release/app-release.apk
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > /tmp/sig-test.txt
+          grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" /tmp/sig-test.txt && echo "ok: signature v2 et v3 (test)"
+          "$BT/aapt2" dump badging "$APK" > /tmp/badging-test.txt
+          grep -q "name='app.akiletour.test' versionCode='200003' versionName='test-synchro'" /tmp/badging-test.txt && echo "ok: applicationId distinct"
+          grep -q "application-label:'Akiletour test'" /tmp/badging-test.txt && echo "ok: nom distinct"
+          grep "uses-permission" /tmp/badging-test.txt | sed "s/.*name='\([^']*\)'.*/\1/" | sort > /tmp/perms-test.txt
+          if grep -v -x -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE|android.permission.WAKE_LOCK|app.akiletour.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /tmp/perms-test.txt | grep .; then echo "ECHEC: permission inattendue ci-dessus"; exit 1; fi
+          if "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -q "FirebaseInitProvider"; then echo "ECHEC: initialisation automatique de Firebase"; exit 1; fi
+          if [ -n "${REAL_KEY:-}" ]; then
+            got=$(grep -m1 "certificate SHA-256 digest" /tmp/sig-test.txt | awk '{print $NF}')
+            [ "$got" = "70166f358ab7e80b9c69f5c29e450a01b44a1245f75e89607ecf33933b3c5c56" ] && echo "ok: empreinte du certificat conforme (test)" || { echo "ECHEC: empreinte $got"; exit 1; }
+          else echo "non vérifié: empreinte épinglée (pas de clé du dépôt dans ce contexte)"; fi
+          mkdir -p test-out && cp "$APK" test-out/akiletour-test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: akiletour-test-apk, path: test-out/akiletour-test.apk }
   update:
     needs: gradle
     runs-on: ubuntu-latest
