@@ -211,11 +211,17 @@ async function diag() {
   await clic(cA, clicSel('[data-act="sync"]'), 'Synchronisation');
   await attend(cA, `${corps}.includes('Créer un groupe')`, 'ecran synchro');
   await clic(cA, clicSel('[data-act="sycreer"]'), 'Creer un groupe');
+  await attend(cA, `${corps}.includes('Projet déjà prêt')`, 'dialogue du choix du cas');
+  await clic(cA, clicDlg('Projet déjà prêt'), 'projet deja pret');
+  await attend(cA, `${corps}.includes('3 valeurs')`, 'etape des 3 valeurs');
+  await clic(cA, clicDlg('Suivant'), 'vers la configuration');
   await attend(cA, `!!document.querySelector('#sy-cfg')`, 'dialogue de creation');
-  ok((await cA.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true
-    && (await cA.ev(champ('#sy-nomg', 'Famille'))) === true
-    && (await cA.ev(champ('#sy-nomm', 'Admin'))) === true, 'A : configuration emulateur collee (demo-akiletour -> emulateur local)');
-  await clic(cA, clicDlg('Continuer'), 'Continuer');
+  ok((await cA.ev(champ('#sy-cfg', 'projectId=demo-akiletour apiKey=fake appId=1:1:android:demo'))) === true, 'A : configuration emulateur collee (demo-akiletour -> emulateur local)');
+  await clic(cA, clicDlg('Suivant'), 'vers nom du groupe');
+  await attend(cA, `!!document.querySelector('#sy-nomg')`, 'etape nom du groupe');
+  ok((await cA.ev(champ('#sy-nomg', 'Famille'))) === true
+    && (await cA.ev(champ('#sy-nomm', 'Admin'))) === true, 'A : nom du groupe et prenom');
+  await clic(cA, clicDlg('Suivant'), 'vers les regles');
   await attend(cA, `!!document.querySelector('#sy-rules')`, 'dialogue des regles');
   const reglesGen = await cA.ev(valChamp('#sy-rules'));
   ok(typeof reglesGen === 'string' && reglesGen.indexOf('rules_version') === 0, 'A : regles generees par le guide');
